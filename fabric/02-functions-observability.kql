@@ -1,0 +1,60 @@
+// ============================================================================
+// Funcoes de observabilidade da INFORMACAO (OPS-005) e prova de "zero lacunas" (DAT-006 / PER-003)
+// ============================================================================
+
+// Lacunas de sequencia do canario (perda de mensagem fim a fim). Resultado vazio = zero perda.
+.create-or-alter function with (folder='obs') fn_canary_gaps(lookback:timespan = 2h) {
+    canary | where sourceTs > ago(lookback)
+    | summarize by canary, seq            // ignora duplicatas (entrega at-least-once)
+    | order by canary asc, seq asc
+    | extend prev = prev(seq), prevCanary = prev(canary)
+    | where canary == prevCanary and seq != prev + 1
+    | project canary, faltando_de = prev + 1, faltando_ate = seq - 1, qtd = seq - prev - 1
+}
+
+// Duplicatas (at-least-once apos reconexao) - esperado > 0 durante catch-up, sem perda
+.create-or-alter function with (folder='obs') fn_canary_dups(lookback:timespan = 2h) {
+    canary | where sourceTs > ago(lookback) | summarize n = count() by canary, seq | where n > 1 | summarize duplicadas = count() by canary
+}
+
+// Atraso de propagacao (fonte -> borda -> Event Hubs -> Eventhouse) por ativo, p50/p95/max
+.create-or-alter function with (folder='obs') fn_latency(lookback:timespan = 1h) {
+    silver_ctx | where sourceTs > ago(lookback)
+    | extend borda_ms = datetime_diff('millisecond', edgeTs, sourceTs),
+             nuvem_ms = datetime_diff('millisecond', enqueued, edgeTs),
+             total_ms = datetime_diff('millisecond', ingestion_time(), sourceTs)
+    | summarize p50_total = percentile(total_ms, 50), p95_total = percentile(total_ms, 95), max_total = max(total_ms),
+                p95_borda = percentile(borda_ms, 95), p95_nuvem = percentile(nuvem_ms, 95) by asset, bin(sourceTs, 1m)
+}
+
+// Deriva de relogio: timestamp da fonte vs relogio da borda (|drift| > 2 s = suspeito)
+.create-or-alter function with (folder='obs') fn_clock_drift(lookback:timespan = 30m) {
+    silver_ctx | where sourceTs > ago(lookback)
+    | extend drift_ms = datetime_diff('millisecond', edgeTs, sourceTs)
+    | summarize drift_med_ms = percentile(drift_ms, 50), drift_max_ms = max(abs(drift_ms)) by asset, bin(sourceTs, 1m)
+    | extend alerta = abs(drift_med_ms) > 2000
+}
+
+// Silencio por item: sem dados ha mais de N x intervalo esperado
+.create-or-alter function with (folder='obs') fn_silence(expected:timespan = 1s, factor:int = 10) {
+    silver_ctx | summarize ultimo = max(sourceTs) by asset
+    | extend silencio = now() - ultimo | where silencio > expected * factor
+}
+
+// Divergencia de contrato: taxa de quarentena por ativo/motivo
+.create-or-alter function with (folder='obs') fn_quarantine_rate(lookback:timespan = 1h) {
+    let q = bronze_quarantine | where enqueued > ago(lookback) | extend asset = tostring(split(original_topic, "/")[6]) | summarize quarentena = count() by asset, reason;
+    let ok = silver_ctx | where enqueued > ago(lookback) | summarize validas = count() by asset;
+    q | join kind=leftouter ok on asset | extend taxa_pct = round(100.0 * quarentena / (quarentena + coalesce(validas, 0)), 2)
+    | project asset, reason, quarentena, validas, taxa_pct
+}
+
+// Rastreio de um valor: Bronze (raw) -> Silver (ctx) -> Gold (kpi) pela mesma sequencia (MOD-002)
+.create-or-alter function with (folder='obs') fn_trace(asset_:string, seq_:long) {
+    union
+     (silver_from_raw | where asset == asset_ and seq == seq_ | project camada = "bronze->silver (nuvem)", sourceTs, detalhe = pack_all()),
+     (silver_ctx | where asset == asset_ and seq == seq_ | project camada = "silver (borda)", sourceTs, detalhe = pack_all()),
+     (silver_ctx | where asset == asset_ and seq == seq_ | project janela = bin(sourceTs, 1m)
+        | join kind=inner (gold_kpi_1m | where asset == asset_) on janela | project camada = "gold (kpi 1m)", sourceTs = janela, detalhe = pack_all())
+    | order by camada asc
+}

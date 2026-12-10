@@ -1,0 +1,190 @@
+# TEMPLATE: marcadores como __COMPANY__ e __UNS_ROOT__ sao trocados pelos valores do ambiente (aio/35-apps.sh e scenarios/s5-signals.sh).
+# Apps de demo (namespace __DEMO_NS__) no cluster da instancia __AIO_INST__. Conectam no listener interno do AIO
+# (aio-broker:18883) com Service Account Token (SAT). loadgen inicia com 0 replicas (escale no cenario 3);
+# bad-publisher e um Job suspenso (kubectl patch ... suspend=false, cenario 4).
+apiVersion: v1
+kind: Namespace
+metadata: {name: __DEMO_NS__}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: demo-config, namespace: __DEMO_NS__}
+data:
+  COMPANY: "__COMPANY__"
+  COMPANY_DISPLAY: "__COMPANY_DISPLAY__"
+  UNS_ROOT: "__UNS_ROOT__"
+  SPB_GROUP: "__SPB_GROUP__"
+  LKV_REQUEST_TOPIC: "__LKV_REQUEST_TOPIC__"
+  UNS_CANARY_PREFIX: "__UNS_CANARY_PREFIX__"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: demo-apps, namespace: __DEMO_NS__}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: spb-decoder, namespace: __DEMO_NS__}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: spb-decoder}}
+  template:
+    metadata: {labels: {app: spb-decoder}}
+    spec:
+      serviceAccountName: demo-apps
+      imagePullSecrets: [{name: acr-pull}]
+      containers:
+        - name: app
+          image: __ACR_NAME__.azurecr.io/__TOOLS_IMAGE__
+          args: [spb_decoder.py]
+          envFrom: [{configMapRef: {name: demo-config}}]
+          env:
+            - {name: MQTT_HOST, value: aio-broker.azure-iot-operations}
+            - {name: MQTT_PORT, value: '18883'}
+            - {name: MQTT_SAT, value: /var/run/secrets/tokens/broker-sat}
+            - {name: MQTT_CA, value: /var/run/certs/ca.crt}
+            - {name: MQTT_INSECURE_HOSTNAME, value: '1'}
+          volumeMounts:
+            - {name: broker-sat, mountPath: /var/run/secrets/tokens}
+            - {name: aio-ca, mountPath: /var/run/certs}
+      volumes:
+        - name: broker-sat
+          projected: {sources: [{serviceAccountToken: {path: broker-sat, audience: aio-internal, expirationSeconds: 86400}}]}
+        - name: aio-ca
+          configMap: {name: aio-ca}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: canary-edge, namespace: __DEMO_NS__}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: canary-edge}}
+  template:
+    metadata: {labels: {app: canary-edge}}
+    spec:
+      serviceAccountName: demo-apps
+      imagePullSecrets: [{name: acr-pull}]
+      containers:
+        - name: app
+          image: __ACR_NAME__.azurecr.io/__TOOLS_IMAGE__
+          args: [canary.py]
+          envFrom: [{configMapRef: {name: demo-config}}]
+          env:
+            - {name: MQTT_HOST, value: aio-broker.azure-iot-operations}
+            - {name: MQTT_PORT, value: '18883'}
+            - {name: MQTT_SAT, value: /var/run/secrets/tokens/broker-sat}
+            - {name: MQTT_CA, value: /var/run/certs/ca.crt}
+            - {name: MQTT_INSECURE_HOSTNAME, value: '1'}
+            - {name: ZONE, value: edge}
+            - {name: EVERY_S, value: '1'}
+          volumeMounts:
+            - {name: broker-sat, mountPath: /var/run/secrets/tokens}
+            - {name: aio-ca, mountPath: /var/run/certs}
+      volumes:
+        - name: broker-sat
+          projected: {sources: [{serviceAccountToken: {path: broker-sat, audience: aio-internal, expirationSeconds: 86400}}]}
+        - name: aio-ca
+          configMap: {name: aio-ca}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: loadgen, namespace: __DEMO_NS__}
+spec:
+  replicas: 0
+  selector: {matchLabels: {app: loadgen}}
+  template:
+    metadata: {labels: {app: loadgen}}
+    spec:
+      serviceAccountName: demo-apps
+      imagePullSecrets: [{name: acr-pull}]
+      containers:
+        - name: app
+          image: __ACR_NAME__.azurecr.io/__TOOLS_IMAGE__
+          args: [loadgen.py]
+          envFrom: [{configMapRef: {name: demo-config}}]
+          env:
+            - {name: MQTT_HOST, value: aio-broker.azure-iot-operations}
+            - {name: MQTT_PORT, value: '18883'}
+            - {name: MQTT_SAT, value: /var/run/secrets/tokens/broker-sat}
+            - {name: MQTT_CA, value: /var/run/certs/ca.crt}
+            - {name: MQTT_INSECURE_HOSTNAME, value: '1'}
+            - {name: RATE, value: '1000'}
+          volumeMounts:
+            - {name: broker-sat, mountPath: /var/run/secrets/tokens}
+            - {name: aio-ca, mountPath: /var/run/certs}
+      volumes:
+        - name: broker-sat
+          projected: {sources: [{serviceAccountToken: {path: broker-sat, audience: aio-internal, expirationSeconds: 86400}}]}
+        - name: aio-ca
+          configMap: {name: aio-ca}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: lkv-svc, namespace: __DEMO_NS__}
+spec:
+  replicas: 1                     # v4: 1 replica; assinatura compartilhada permite escalar sem mudar o cliente
+  selector: {matchLabels: {app: lkv-svc}}
+  template:
+    metadata: {labels: {app: lkv-svc}}
+    spec:
+      serviceAccountName: demo-apps
+      imagePullSecrets: [{name: acr-pull}]
+      containers:
+        - name: app
+          image: __ACR_NAME__.azurecr.io/__TOOLS_IMAGE__
+          args: [lkv_service.py]
+          ports: [{containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}}
+          envFrom: [{configMapRef: {name: demo-config}}]
+          env:
+            - {name: MQTT_HOST, value: aio-broker.azure-iot-operations}
+            - {name: MQTT_PORT, value: '18883'}
+            - {name: MQTT_SAT, value: /var/run/secrets/tokens/broker-sat}
+            - {name: MQTT_CA, value: /var/run/certs/ca.crt}
+            - {name: MQTT_INSECURE_HOSTNAME, value: '1'}
+            - {name: MQTT_CLIENT_ID, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+          volumeMounts:
+            - {name: broker-sat, mountPath: /var/run/secrets/tokens}
+            - {name: aio-ca, mountPath: /var/run/certs}
+      volumes:
+        - name: broker-sat
+          projected: {sources: [{serviceAccountToken: {path: broker-sat, audience: aio-internal, expirationSeconds: 86400}}]}
+        - name: aio-ca
+          configMap: {name: aio-ca}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: lkv-api, namespace: __DEMO_NS__}
+spec:
+  selector: {app: lkv-svc}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: bad-publisher, namespace: __DEMO_NS__}
+spec:
+  suspend: true
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: demo-apps
+      restartPolicy: Never
+      imagePullSecrets: [{name: acr-pull}]
+      containers:
+        - name: app
+          image: __ACR_NAME__.azurecr.io/__TOOLS_IMAGE__
+          args: [bad_publisher.py, britador01]
+          envFrom: [{configMapRef: {name: demo-config}}]
+          env:
+            - {name: MQTT_HOST, value: aio-broker.azure-iot-operations}
+            - {name: MQTT_PORT, value: '18883'}
+            - {name: MQTT_SAT, value: /var/run/secrets/tokens/broker-sat}
+            - {name: MQTT_CA, value: /var/run/certs/ca.crt}
+            - {name: MQTT_INSECURE_HOSTNAME, value: '1'}
+          volumeMounts:
+            - {name: broker-sat, mountPath: /var/run/secrets/tokens}
+            - {name: aio-ca, mountPath: /var/run/certs}
+      volumes:
+        - name: broker-sat
+          projected: {sources: [{serviceAccountToken: {path: broker-sat, audience: aio-internal, expirationSeconds: 86400}}]}
+        - name: aio-ca
+          configMap: {name: aio-ca}

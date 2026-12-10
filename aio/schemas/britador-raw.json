@@ -1,0 +1,69 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "britador-raw",
+  "type": "object",
+  "required": [
+    "seq",
+    "corrente_motor_a",
+    "vibracao_mm_s",
+    "rpm"
+  ],
+  "properties": {
+    "seq": {
+      "type": "object",
+      "required": [
+        "Value"
+      ],
+      "properties": {
+        "SourceTimestamp": {
+          "type": "string"
+        },
+        "Value": {
+          "type": "number"
+        }
+      }
+    },
+    "corrente_motor_a": {
+      "type": "object",
+      "required": [
+        "Value"
+      ],
+      "properties": {
+        "SourceTimestamp": {
+          "type": "string"
+        },
+        "Value": {
+          "type": "number"
+        }
+      }
+    },
+    "vibracao_mm_s": {
+      "type": "object",
+      "required": [
+        "Value"
+      ],
+      "properties": {
+        "SourceTimestamp": {
+          "type": "string"
+        },
+        "Value": {
+          "type": "number"
+        }
+      }
+    },
+    "rpm": {
+      "type": "object",
+      "required": [
+        "Value"
+      ],
+      "properties": {
+        "SourceTimestamp": {
+          "type": "string"
+        },
+        "Value": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

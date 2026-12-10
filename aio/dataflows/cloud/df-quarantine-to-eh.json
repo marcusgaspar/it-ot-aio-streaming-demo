@@ -1,0 +1,72 @@
+{
+  "mode": "Enabled",
+  "requestDiskPersistence": "Enabled",
+  "operations": [
+    {
+      "operationType": "Source",
+      "sourceSettings": {
+        "endpointRef": "default",
+        "dataSources": [
+          "__COMPANY__/+/+/_quarantine/#"
+        ]
+      }
+    },
+    {
+      "operationType": "BuiltInTransformation",
+      "builtInTransformationSettings": {
+        "map": [
+          {
+            "type": "PassThrough",
+            "inputs": [
+              "*"
+            ],
+            "output": "*"
+          },
+          {
+            "inputs": [
+              "$metadata.topic"
+            ],
+            "output": "$metadata.user_property.uns_topic"
+          },
+          {
+            "inputs": [
+              "$metadata.topic"
+            ],
+            "output": "_uns_topic"
+          },
+          {
+            "inputs": [
+              "$metadata.user_property.quarantine_reason"
+            ],
+            "output": "_quarantine_reason"
+          },
+          {
+            "inputs": [
+              "$metadata.user_property.expected_schema"
+            ],
+            "output": "_expected_schema"
+          },
+          {
+            "inputs": [
+              "$metadata.user_property.original_topic"
+            ],
+            "output": "_original_topic"
+          },
+          {
+            "inputs": [
+              "$metadata.user_property.quarantined_by"
+            ],
+            "output": "_quarantined_by"
+          }
+        ]
+      }
+    },
+    {
+      "operationType": "Destination",
+      "destinationSettings": {
+        "endpointRef": "ep-eventhubs",
+        "dataDestination": "uns-quarantine"
+      }
+    }
+  ]
+}

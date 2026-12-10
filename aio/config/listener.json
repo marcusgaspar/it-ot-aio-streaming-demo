@@ -1,0 +1,39 @@
+{
+  "serviceName": "lst-ext",
+  "serviceType": "LoadBalancer",
+  "ports": [
+    {
+      "port": 8883,
+      "protocol": "Mqtt",
+      "authenticationRef": "__AUTHN_NAME__",
+      "authorizationRef": "__AUTHZ_NAME__",
+      "tls": {
+        "mode": "Automatic",
+        "certManagerCertificateSpec": {
+          "issuerRef": {
+            "name": "__CA_ISSUER__",
+            "kind": "Issuer",
+            "group": "cert-manager.io"
+          },
+          "privateKey": {
+            "algorithm": "Ec256",
+            "rotationPolicy": "Always"
+          },
+          "san": {
+            "dns": [
+              "__MQTT_DNS__",
+              "__AIO_PUBLIC_FQDN__",
+              "lst-ext.azure-iot-operations.svc.cluster.local"
+            ],
+            "ip": [
+              "__AIO_NODE_IP__",
+              "__AIO_PUBLIC_IP__"
+            ]
+          },
+          "duration": "2160h",
+          "renewBefore": "360h"
+        }
+      }
+    }
+  ]
+}

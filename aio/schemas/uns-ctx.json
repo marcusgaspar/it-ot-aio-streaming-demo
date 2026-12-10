@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "uns-ctx (canonico)",
+  "type": "object",
+  "required": [
+    "asset",
+    "site",
+    "area",
+    "line",
+    "cell",
+    "sourceTs",
+    "edgeTs",
+    "seq",
+    "schemaVersion",
+    "transform",
+    "measures"
+  ],
+  "properties": {
+    "asset": {
+      "type": "string"
+    },
+    "site": {
+      "type": "string"
+    },
+    "area": {
+      "type": "string"
+    },
+    "line": {
+      "type": "string"
+    },
+    "cell": {
+      "type": "string"
+    },
+    "sourceTs": {
+      "type": "string"
+    },
+    "edgeTs": {
+      "type": "string"
+    },
+    "seq": {
+      "type": "number"
+    },
+    "schemaVersion": {
+      "type": "string"
+    },
+    "transform": {
+      "type": "string"
+    },
+    "srcTopic": {
+      "type": "string"
+    },
+    "measures": {
+      "type": "object"
+    }
+  }
+}

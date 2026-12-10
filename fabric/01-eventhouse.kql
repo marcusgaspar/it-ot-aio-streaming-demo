@@ -1,0 +1,50 @@
+// ============================================================================
+// Eventhouse da demo (FABRIC_EVENTHOUSE) / KQL DB "uns"  -  medalhao Bronze/Silver/Gold + observabilidade
+// Execute no KQL queryset (ou via fabric/40-fabric.sh). Um comando por vez se usar o editor. Comandos idempotentes.
+// ============================================================================
+
+// ---------- BRONZE (dado original, sem alteracao) ----------
+.create-merge table bronze_raw (payload:dynamic, uns_topic:string, enqueued:datetime)
+.create-or-alter table bronze_raw ingestion json mapping 'map_raw' '[{"column":"payload","path":"$"},{"column":"uns_topic","path":"$._uns_topic"},{"column":"enqueued","path":"$.EventEnqueuedUtcTime"}]'
+
+.create-merge table bronze_quarantine (payload:dynamic, uns_topic:string, reason:string, expected_schema:string, original_topic:string, quarantined_by:string, enqueued:datetime)
+.create-or-alter table bronze_quarantine ingestion json mapping 'map_q' '[{"column":"payload","path":"$"},{"column":"uns_topic","path":"$._uns_topic"},{"column":"reason","path":"$._quarantine_reason"},{"column":"expected_schema","path":"$._expected_schema"},{"column":"original_topic","path":"$._original_topic"},{"column":"quarantined_by","path":"$._quarantined_by"},{"column":"enqueued","path":"$.EventEnqueuedUtcTime"}]'
+
+// ---------- SILVER (canonico, contextualizado na borda pelo dfg-q-*) ----------
+.create-merge table silver_ctx (asset:string, site:string, area:string, line:string, cell:string, sourceTs:datetime, edgeTs:datetime, seq:long, schemaVersion:string, transform:string, srcTopic:string, measures:dynamic, uns_topic:string, enqueued:datetime)
+.create-or-alter table silver_ctx ingestion json mapping 'map_ctx' '[{"column":"asset","path":"$.asset"},{"column":"site","path":"$.site"},{"column":"area","path":"$.area"},{"column":"line","path":"$.line"},{"column":"cell","path":"$.cell"},{"column":"sourceTs","path":"$.sourceTs"},{"column":"edgeTs","path":"$.edgeTs"},{"column":"seq","path":"$.seq"},{"column":"schemaVersion","path":"$.schemaVersion"},{"column":"transform","path":"$.transform"},{"column":"srcTopic","path":"$.srcTopic"},{"column":"measures","path":"$.measures"},{"column":"uns_topic","path":"$._uns_topic"},{"column":"enqueued","path":"$.EventEnqueuedUtcTime"}]'
+
+// SILVER alternativo processado NA NUVEM a partir do Bronze (RF-017 lado nuvem): update policy
+.create-merge table silver_from_raw (asset:string, sourceTs:datetime, seq:long, corrente_motor_a:real, vibracao_mm_s:real, rpm:real, uns_topic:string)
+.create-or-alter function with (folder='silver') fn_parse_raw() {
+    bronze_raw
+    | where uns_topic endswith "/britador01/raw"
+    | extend asset = tostring(split(uns_topic, "/")[6])
+    | project asset, sourceTs = todatetime(payload.seq.SourceTimestamp), seq = tolong(payload.seq.Value),
+              corrente_motor_a = toreal(payload.corrente_motor_a.Value), vibracao_mm_s = toreal(payload.vibracao_mm_s.Value),
+              rpm = toreal(payload.rpm.Value), uns_topic
+}
+.alter table silver_from_raw policy update @'[{"IsEnabled": true, "Source": "bronze_raw", "Query": "fn_parse_raw()", "IsTransactional": false}]'
+
+// ---------- GOLD ----------
+// KPIs de 1 min calculados na nuvem (materialized view)
+.create ifnotexists materialized-view with (backfill=true) gold_kpi_1m on table silver_ctx {
+    silver_ctx
+    | summarize corrente_avg = avg(toreal(measures.corrente_motor_a)), corrente_max = max(toreal(measures.corrente_motor_a)),
+                vibracao_avg = avg(toreal(measures.vibracao_mm_s)), rpm_avg = avg(toreal(measures.rpm)), amostras = count()
+        by asset, janela = bin(sourceTs, 1m)
+}
+// KPIs agregados NA BORDA (dfg-agg-britador01 -> uns-agg)
+.create-merge table gold_edge_agg (payload:dynamic, uns_topic:string, enqueued:datetime)
+.create-or-alter table gold_edge_agg ingestion json mapping 'map_agg' '[{"column":"payload","path":"$"},{"column":"uns_topic","path":"$._uns_topic"},{"column":"enqueued","path":"$.EventEnqueuedUtcTime"}]'
+
+// ---------- EVENTOS e CANARIO ----------
+.create-merge table events (payload:dynamic, uns_topic:string, enqueued:datetime)
+.create-or-alter table events ingestion json mapping 'map_evt' '[{"column":"payload","path":"$"},{"column":"uns_topic","path":"$._uns_topic"},{"column":"enqueued","path":"$.EventEnqueuedUtcTime"}]'
+.create-merge table canary (canary:string, seq:long, sourceTs:datetime, uns_topic:string, enqueued:datetime)
+.create-or-alter table canary ingestion json mapping 'map_canary' '[{"column":"canary","path":"$.canary"},{"column":"seq","path":"$.seq"},{"column":"sourceTs","path":"$.sourceTs"},{"column":"uns_topic","path":"$._uns_topic"},{"column":"enqueued","path":"$.EventEnqueuedUtcTime"}]'
+
+// Retencao/caching por camada (EVT-005)
+.alter-merge table bronze_raw policy retention softdelete = 30d
+.alter-merge table silver_ctx policy retention softdelete = 365d
+.alter table silver_ctx policy caching hot = 30d

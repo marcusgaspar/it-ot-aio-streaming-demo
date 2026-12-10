@@ -1,0 +1,81 @@
+{
+  "mode": "Enabled",
+  "nodes": [
+    {
+      "nodeType": "Source",
+      "name": "ctx",
+      "sourceSettings": {
+        "endpointRef": "default",
+        "dataSources": [
+          "__UNS_ROOT__/britador01/ctx"
+        ]
+      }
+    },
+    {
+      "nodeType": "Graph",
+      "name": "janela1m",
+      "graphSettings": {
+        "registryEndpointRef": "default",
+        "artifact": "azureiotoperations/graph-dataflow-window:1.1.0",
+        "configuration": [
+          {
+            "key": "delay",
+            "value": "{\"type\":\"duration\",\"delaySeconds\":60}"
+          },
+          {
+            "key": "rules",
+            "value": "{\"accumulate\":[{\"inputs\":[\"measures.corrente_motor_a\"],\"output\":\"corrente_motor_a_avg\",\"expression\":\"average($1)\"},{\"inputs\":[\"measures.corrente_motor_a\"],\"output\":\"corrente_motor_a_min\",\"expression\":\"min($1)\"},{\"inputs\":[\"measures.corrente_motor_a\"],\"output\":\"corrente_motor_a_max\",\"expression\":\"max($1)\"},{\"inputs\":[\"measures.vibracao_mm_s\"],\"output\":\"vibracao_mm_s_avg\",\"expression\":\"average($1)\"},{\"inputs\":[\"measures.vibracao_mm_s\"],\"output\":\"vibracao_mm_s_min\",\"expression\":\"min($1)\"},{\"inputs\":[\"measures.vibracao_mm_s\"],\"output\":\"vibracao_mm_s_max\",\"expression\":\"max($1)\"},{\"inputs\":[\"measures.rpm\"],\"output\":\"rpm_avg\",\"expression\":\"average($1)\"},{\"inputs\":[\"measures.rpm\"],\"output\":\"rpm_min\",\"expression\":\"min($1)\"},{\"inputs\":[\"measures.rpm\"],\"output\":\"rpm_max\",\"expression\":\"max($1)\"},{\"inputs\":[\"seq\"],\"output\":\"n_amostras\",\"expression\":\"count($1)\"},{\"inputs\":[\"seq\"],\"output\":\"seq_last\",\"expression\":\"last($1)\"}]}"
+          }
+        ]
+      }
+    },
+    {
+      "nodeType": "Graph",
+      "name": "contexto",
+      "graphSettings": {
+        "registryEndpointRef": "default",
+        "artifact": "azureiotoperations/graph-dataflow-map:1.1.0",
+        "configuration": [
+          {
+            "key": "rules",
+            "value": "{\"map\":[{\"type\":\"PassThrough\",\"inputs\":[\"*\"],\"output\":\"*\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"asset\",\"expression\":\"\\\"britador01\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"windowEnd\",\"expression\":\"now()\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"window\",\"expression\":\"\\\"PT1M\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"transform\",\"expression\":\"\\\"dfg-agg-britador01@1\\\"\"}]}"
+          }
+        ]
+      }
+    },
+    {
+      "nodeType": "Destination",
+      "name": "agg",
+      "destinationSettings": {
+        "endpointRef": "default",
+        "dataDestination": "__UNS_ROOT__/britador01/agg"
+      }
+    }
+  ],
+  "nodeConnections": [
+    {
+      "from": {
+        "name": "ctx"
+      },
+      "to": {
+        "name": "janela1m"
+      }
+    },
+    {
+      "from": {
+        "name": "janela1m"
+      },
+      "to": {
+        "name": "contexto"
+      }
+    },
+    {
+      "from": {
+        "name": "contexto"
+      },
+      "to": {
+        "name": "agg"
+      }
+    }
+  ]
+}

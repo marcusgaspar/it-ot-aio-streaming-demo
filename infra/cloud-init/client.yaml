@@ -1,0 +1,6 @@
+#cloud-config
+# Cliente de TI: consumidores MQTT, RPC, replay do Event Hubs e testes.
+package_update: true
+packages: [jq, curl, mosquitto-clients, python3-pip, python3-venv, kcat, tcpdump]
+runcmd:
+  - curl -sL https://aka.ms/InstallAzureCLIDeb | bash

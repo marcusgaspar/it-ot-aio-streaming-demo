@@ -1,0 +1,7 @@
+paho-mqtt>=2.1
+protobuf>=4.25
+fastapi>=0.110
+uvicorn>=0.29
+azure-identity>=1.17
+azure-eventhub>=5.12
+requests>=2.32

@@ -1,0 +1,55 @@
+{
+  "mode": "Enabled",
+  "nodes": [
+    {
+      "nodeType": "Source",
+      "name": "ruidoso",
+      "sourceSettings": {
+        "endpointRef": "default",
+        "dataSources": [
+          "__UNS_ROOT__/loadgen01/raw"
+        ]
+      }
+    },
+    {
+      "nodeType": "Graph",
+      "name": "limite",
+      "graphSettings": {
+        "registryEndpointRef": "default",
+        "artifact": "azureiotoperations/graph-dataflow-throttle:1.0.0",
+        "configuration": [
+          {
+            "key": "throttle",
+            "value": "{\"perTopicThrottles\":[{\"topic\":\"__UNS_ROOT__/loadgen01/raw\",\"maxMessagesPerSecond\":50}]}"
+          }
+        ]
+      }
+    },
+    {
+      "nodeType": "Destination",
+      "name": "saida",
+      "destinationSettings": {
+        "endpointRef": "default",
+        "dataDestination": "__UNS_ROOT__/loadgen01/ctx"
+      }
+    }
+  ],
+  "nodeConnections": [
+    {
+      "from": {
+        "name": "ruidoso"
+      },
+      "to": {
+        "name": "limite"
+      }
+    },
+    {
+      "from": {
+        "name": "limite"
+      },
+      "to": {
+        "name": "saida"
+      }
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "mode": "Enabled",
+  "nodes": [
+    {
+      "nodeType": "Source",
+      "name": "raw",
+      "sourceSettings": {
+        "endpointRef": "default",
+        "dataSources": [
+          "__UNS_ROOT__/britador01/raw"
+        ]
+      }
+    },
+    {
+      "nodeType": "Graph",
+      "name": "validate",
+      "graphSettings": {
+        "registryEndpointRef": "default",
+        "artifact": "azureiotoperations/graph-dataflow-branch:1.1.0",
+        "configuration": [
+          {
+            "key": "rules",
+            "value": "{\"validateSchema\":true,\"branch\":{\"inputs\":[\"seq.Value\"],\"expression\":\"$1 >= 0\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "nodeType": "Graph",
+      "name": "standardize",
+      "graphSettings": {
+        "registryEndpointRef": "default",
+        "artifact": "azureiotoperations/graph-dataflow-map:1.1.0",
+        "configuration": [
+          {
+            "key": "rules",
+            "value": "{\"map\":[{\"inputs\":[\"$metadata.topic\"],\"output\":\"asset\",\"expression\":\"\\\"britador01\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"site\",\"expression\":\"\\\"__UNS_SITE__\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"area\",\"expression\":\"\\\"__UNS_AREA__\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"line\",\"expression\":\"\\\"__UNS_LINE__\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"cell\",\"expression\":\"\\\"__UNS_CELL__\\\"\"},{\"inputs\":[\"seq.SourceTimestamp\"],\"output\":\"sourceTs\"},{\"inputs\":[\"seq.Value\"],\"output\":\"seq\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"edgeTs\",\"expression\":\"now()\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"srcTopic\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"schemaVersion\",\"expression\":\"\\\"uns-ctx:1\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"transform\",\"expression\":\"\\\"dfg-q-britador01@1\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"$metadata.topic\",\"expression\":\"\\\"__UNS_ROOT__/britador01/ctx\\\"\"},{\"inputs\":[\"corrente_motor_a.Value\"],\"output\":\"measures.corrente_motor_a\"},{\"inputs\":[\"vibracao_mm_s.Value\"],\"output\":\"measures.vibracao_mm_s\"},{\"inputs\":[\"rpm.Value\"],\"output\":\"measures.rpm\"}]}"
+          }
+        ]
+      }
+    },
+    {
+      "nodeType": "Graph",
+      "name": "quarantine",
+      "graphSettings": {
+        "registryEndpointRef": "default",
+        "artifact": "azureiotoperations/graph-dataflow-map:1.0.0",
+        "configuration": [
+          {
+            "key": "rules",
+            "value": "{\"map\":[{\"type\":\"PassThrough\",\"inputs\":[\"*\"],\"output\":\"*\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"$metadata.user_property.quarantine_reason\",\"expression\":\"\\\"SCHEMA_VALIDATION_FAILED\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"$metadata.user_property.expected_schema\",\"expression\":\"\\\"britador-raw:1\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"$metadata.user_property.quarantined_by\",\"expression\":\"\\\"dfg-q-britador01@1\\\"\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"$metadata.user_property.original_topic\"},{\"inputs\":[\"$metadata.topic\"],\"output\":\"$metadata.topic\",\"expression\":\"\\\"__UNS_QUARANTINE__/britador01\\\"\"}]}"
+          }
+        ]
+      }
+    },
+    {
+      "nodeType": "Graph",
+      "name": "merge",
+      "graphSettings": {
+        "registryEndpointRef": "default",
+        "artifact": "azureiotoperations/graph-dataflow-concatenate:1.0.0",
+        "configuration": []
+      }
+    },
+    {
+      "nodeType": "Destination",
+      "name": "uns",
+      "destinationSettings": {
+        "endpointRef": "default",
+        "dataDestination": "${outputTopic}"
+      }
+    }
+  ],
+  "nodeConnections": [
+    {
+      "from": {
+        "name": "raw",
+        "schema": {
+          "schemaRef": "aio-sr://__SR_NS__/britador-raw:1",
+          "serializationFormat": "Json"
+        }
+      },
+      "to": {
+        "name": "validate"
+      }
+    },
+    {
+      "from": {
+        "name": "validate.output.true"
+      },
+      "to": {
+        "name": "standardize"
+      }
+    },
+    {
+      "from": {
+        "name": "validate.output.false"
+      },
+      "to": {
+        "name": "quarantine"
+      }
+    },
+    {
+      "from": {
+        "name": "standardize"
+      },
+      "to": {
+        "name": "merge"
+      }
+    },
+    {
+      "from": {
+        "name": "quarantine"
+      },
+      "to": {
+        "name": "merge"
+      }
+    },
+    {
+      "from": {
+        "name": "merge"
+      },
+      "to": {
+        "name": "uns"
+      }
+    }
+  ]
+}

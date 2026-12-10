@@ -1,0 +1,71 @@
+{
+  "authorizationPolicies": {
+    "cache": "Enabled",
+    "rules": [
+      {
+        "principals": {
+          "attributes": [
+            {
+              "role": "ot-gateway"
+            }
+          ]
+        },
+        "brokerResources": [
+          {
+            "method": "Connect"
+          },
+          {
+            "method": "Publish",
+            "topics": [
+              "spBv1.0/__SPB_GROUP__/#"
+            ]
+          },
+          {
+            "method": "Subscribe",
+            "topics": [
+              "spBv1.0/STATE/#"
+            ]
+          }
+        ]
+      },
+      {
+        "principals": {
+          "attributes": [
+            {
+              "role": "corp-app"
+            }
+          ]
+        },
+        "brokerResources": [
+          {
+            "method": "Connect"
+          },
+          {
+            "method": "Subscribe",
+            "topics": [
+              "__COMPANY__/#",
+              "$share/+/__COMPANY__/#",
+              "clients/{principal.clientId}/#"
+            ]
+          },
+          {
+            "method": "Publish",
+            "topics": [
+              "__LKV_REQUEST_TOPIC__",
+              "statestore/v1/FA9AE35F-2F64-47CD-9BFF-08E2B32A0FE8/command/invoke"
+            ]
+          }
+        ],
+        "stateStoreResources": [
+          {
+            "method": "Read",
+            "keyType": "Pattern",
+            "keys": [
+              "lkv/*"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

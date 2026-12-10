@@ -1,0 +1,69 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "transportador-raw",
+  "type": "object",
+  "required": [
+    "seq",
+    "velocidade_mps",
+    "carga_tph",
+    "temp_motor_F"
+  ],
+  "properties": {
+    "seq": {
+      "type": "object",
+      "required": [
+        "Value"
+      ],
+      "properties": {
+        "SourceTimestamp": {
+          "type": "string"
+        },
+        "Value": {
+          "type": "number"
+        }
+      }
+    },
+    "velocidade_mps": {
+      "type": "object",
+      "required": [
+        "Value"
+      ],
+      "properties": {
+        "SourceTimestamp": {
+          "type": "string"
+        },
+        "Value": {
+          "type": "number"
+        }
+      }
+    },
+    "carga_tph": {
+      "type": "object",
+      "required": [
+        "Value"
+      ],
+      "properties": {
+        "SourceTimestamp": {
+          "type": "string"
+        },
+        "Value": {
+          "type": "number"
+        }
+      }
+    },
+    "temp_motor_F": {
+      "type": "object",
+      "required": [
+        "Value"
+      ],
+      "properties": {
+        "SourceTimestamp": {
+          "type": "string"
+        },
+        "Value": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

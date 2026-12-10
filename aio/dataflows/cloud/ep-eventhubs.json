@@ -1,0 +1,24 @@
+{
+  "endpointType": "Kafka",
+  "kafkaSettings": {
+    "host": "__EH_NS__.servicebus.windows.net:9093",
+    "authentication": {
+      "method": "SystemAssignedManagedIdentity",
+      "systemAssignedManagedIdentitySettings": {}
+    },
+    "tls": {
+      "mode": "Enabled"
+    },
+    "batching": {
+      "mode": "Enabled",
+      "latencyMs": 100,
+      "maxMessages": 1000,
+      "maxBytes": 1000000
+    },
+    "compression": "None",
+    "copyMqttProperties": "Enabled",
+    "cloudEventAttributes": "Propagate",
+    "kafkaAcks": "All",
+    "partitionStrategy": "Topic"
+  }
+}

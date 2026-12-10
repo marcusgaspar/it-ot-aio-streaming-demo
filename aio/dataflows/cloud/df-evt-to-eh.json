@@ -1,0 +1,48 @@
+{
+  "mode": "Enabled",
+  "requestDiskPersistence": "Enabled",
+  "operations": [
+    {
+      "operationType": "Source",
+      "sourceSettings": {
+        "endpointRef": "default",
+        "dataSources": [
+          "__COMPANY__/+/+/+/+/+/+/evt"
+        ]
+      }
+    },
+    {
+      "operationType": "BuiltInTransformation",
+      "builtInTransformationSettings": {
+        "map": [
+          {
+            "type": "PassThrough",
+            "inputs": [
+              "*"
+            ],
+            "output": "*"
+          },
+          {
+            "inputs": [
+              "$metadata.topic"
+            ],
+            "output": "$metadata.user_property.uns_topic"
+          },
+          {
+            "inputs": [
+              "$metadata.topic"
+            ],
+            "output": "_uns_topic"
+          }
+        ]
+      }
+    },
+    {
+      "operationType": "Destination",
+      "destinationSettings": {
+        "endpointRef": "ep-eventhubs",
+        "dataDestination": "uns-evt"
+      }
+    }
+  ]
+}

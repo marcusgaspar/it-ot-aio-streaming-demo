@@ -1,0 +1,64 @@
+{
+  "cardinality": {
+    "frontend": {
+      "replicas": 1,
+      "workers": 2
+    },
+    "backendChain": {
+      "partitions": 1,
+      "redundancyFactor": 2,
+      "workers": 1
+    }
+  },
+  "memoryProfile": "Medium",
+  "generateResourceLimits": {
+    "cpu": "Disabled"
+  },
+  "persistence": {
+    "maxSize": "10G",
+    "persistentVolumeClaimSpec": {
+      "storageClassName": "local-path",
+      "accessModes": [
+        "ReadWriteOncePod"
+      ]
+    },
+    "retain": {
+      "mode": "All"
+    },
+    "stateStore": {
+      "mode": "All"
+    },
+    "subscriberQueue": {
+      "mode": "Custom",
+      "subscriberQueueSettings": {
+        "subscriberClientIds": [
+          "dataflow-*",
+          "*-persist",
+          "*-offline"
+        ],
+        "dynamic": {
+          "mode": "Enabled"
+        }
+      }
+    }
+  },
+  "diskBackedMessageBuffer": {
+    "maxSize": "2G",
+    "ephemeralVolumeClaimSpec": {
+      "storageClassName": "local-path",
+      "accessModes": [
+        "ReadWriteOnce"
+      ]
+    }
+  },
+  "advanced": {
+    "clients": {
+      "maxSessionExpirySeconds": 86400,
+      "maxMessageExpirySeconds": 86400,
+      "subscriberQueueLimit": {
+        "length": 100000,
+        "strategy": "DropOldest"
+      }
+    }
+  }
+}

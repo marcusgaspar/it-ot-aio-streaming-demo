@@ -1,0 +1,7 @@
+#cloud-config
+package_update: true
+packages: [docker.io, python3-pip, python3-venv, mosquitto-clients, protobuf-compiler, jq]
+runcmd:
+  - systemctl enable --now docker
+  - usermod -aG docker azureuser
+  - docker pull mcr.microsoft.com/iotedge/opc-plc:latest

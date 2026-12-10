@@ -1,0 +1,560 @@
+GUIA DE DEPLOY PELO TERMINAL INTEGRADO DO VISUAL STUDIO CODE
+=========================================================
+
+Este arquivo e um roteiro, nao um script. Execute somente os comandos da etapa
+desejada. Substitua os valores em MAIUSCULAS antes de executar os exemplos.
+
+O deploy roda na estacao do operador. Os scripts usam SSH para preparar as VMs
+e a API publica do Kubernetes para configurar o cluster; nao execute deploy.sh
+dentro das VMs.
+
+Referencia do pacote: RUNBOOK.md, secoes 3 e 4, e deploy.sh, etapas F0 a F16.
+O runbook informa que houve validacao com ferramentas simuladas, mas ainda nao
+um deploy real no Azure. Este guia nao substitui a validacao no seu ambiente.
+
+ATENCAO: o laboratorio cria recursos cobrados, usa endpoints publicos e um unico
+no Kubernetes, sem alta disponibilidade. Nao e uma configuracao de producao.
+
+
+1. PRE-REQUISITOS DE ACESSO, COTA E CONECTIVIDADE
+-----------------------------------------------
+
+Antes de iniciar, confirme:
+
+- Assinatura Azure ativa e login interativo de usuario do Microsoft Entra ID.
+  Os scripts consultam az ad signed-in-user; login somente como service principal
+  nao atende ao fluxo atual.
+- Owner na assinatura, ou Contributor mais User Access Administrator no escopo
+  necessario. Para executar todo o pacote sem preparacao administrativa previa,
+  considere o escopo da assinatura: F0 registra provedores, F1 cria resource
+  groups e as etapas seguintes atribuem papeis RBAC.
+- Conta habilitada para Microsoft Fabric, permissao para criar workspaces/itens
+  e acesso de administrador a capacidade usada. Permissoes Azure RBAC nao
+  substituem as permissoes do Fabric.
+- Cota LIVRE de 12 vCPU regionais e da familia DSv5 em South Central US:
+  uma VM Standard_D8s_v5 e duas Standard_D2s_v5. Confirme tambem disponibilidade
+  regional dos servicos e SKUs, inclusive Event Hubs Standard e Fabric F8.
+- Acesso da estacao a Internet para login, APIs Azure/Fabric, pacotes, imagens
+  e charts Helm. As VMs tambem precisam de saida para os servicos utilizados,
+  inclusive HTTPS/443 e Kafka do Event Hubs/9093.
+- A rede/VPN da estacao deve permitir conexoes as VMs em TCP/22 e ao no AIO em
+  TCP/6443. Com EXPOSE_EDGE_PORTS=true, os testes externos tambem usam 8883 e 8080.
+  O NSG permite entrada somente do IP/CIDR configurado em ALLOWED_SOURCE_IP.
+  Nao utilize 0.0.0.0/0.
+
+As 12 vCPU sao recursos no Azure, nao um requisito de processamento da estacao.
+Nao e necessario instalar Docker, K3s ou um cluster Kubernetes localmente:
+o build das apps usa ACR Tasks e os scripts preparam as VMs remotas.
+
+
+=============================================================================
+1. Abrir o terminal correto no VS Code
+=============================================================================
+Menu Terminal > Novo Terminal. Nao use Run/Debug para executar os scripts.
+Se o prompt comecar com PS, execute esta linha NO POWERSHELL:
+
+wsl -d Ubuntu --cd "C:\repos\it-ot-aio-streaming-demo"
+
+A partir daqui, os comandos sao BASH no Ubuntu/WSL, nao PowerShell.
+Execute os comandos locais a partir da raiz do projeto.
+A instalacao e o login do Azure CLI no Windows nao substituem os do Ubuntu.
+
+
+No WSL, o caminho Windows C:\ corresponde normalmente a /mnt/c/.
+Em Linux nativo, use a pasta onde o projeto foi extraido. Nao e necessario
+conectar o VS Code a uma VM para executar o deploy.
+
+3. INSTALAR E CONFERIR AS FERRAMENTAS NO WSL
+------------------------------------------
+
+Use a mesma distribuicao WSL para instalar ferramentas, autenticar e executar
+os scripts. Uma instalacao do Azure CLI somente no Windows nao substitui esta
+preparacao.
+
+Ferramentas: Bash 4+, Azure CLI 2.75+ conforme o runbook, kubectl compativel com
+Kubernetes 1.33, Helm, OpenSSH (ssh e ssh-keygen), OpenSSL, Python 3.10+, curl
+e tar. Extensoes podem exigir Azure CLI mais recente; confira os requisitos
+da versao utilizada. jq e opcional.
+
+3.1. No Ubuntu/WSL, instale os utilitarios que faltarem:
+
+    sudo apt-get update
+    sudo apt-get install -y bash ca-certificates curl gnupg lsb-release openssh-client openssl python3 python3-venv tar gzip git
+
+3.2. Se az ou helm ainda nao estiverem instalados, os comandos abaixo baixam
+seus instaladores para uma pasta temporaria fora do projeto:
+
+    INSTALL_DIR="$(mktemp -d)"
+    curl -fsSL 'https://azurecliprod.blob.core.windows.net/$root/deb_install.sh' -o "$INSTALL_DIR/install-azure-cli.sh"
+    curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 -o "$INSTALL_DIR/get-helm-3"
+
+Abra os arquivos no editor e revise-os ANTES de executar:
+
+    code --wait "$INSTALL_DIR/install-azure-cli.sh" "$INSTALL_DIR/get-helm-3"
+
+Apos a revisao, execute somente o instalador da ferramenta ausente:
+
+    sudo bash "$INSTALL_DIR/install-azure-cli.sh"
+    bash "$INSTALL_DIR/get-helm-3"
+
+O segundo comando instala Helm da linha 3 e pode solicitar sudo. Nao substitua
+uma instalacao existente nem mude de versao principal sem conferir compatibilidade.
+Depois, remova somente os arquivos temporarios criados acima:
+
+    rm "$INSTALL_DIR/install-azure-cli.sh" "$INSTALL_DIR/get-helm-3"
+    rmdir "$INSTALL_DIR"
+    unset INSTALL_DIR
+
+3.3. Se kubectl estiver ausente ou fora da faixa compativel, instale um cliente
+compativel com o K3s configurado em config/demo.env. Exemplo para o padrao
+v1.33.6+k3s1, em Ubuntu/WSL x86_64:
+
+    (
+      set -e
+      KUBECTL_DIR="$(mktemp -d)"
+      trap 'rm -f "$KUBECTL_DIR/kubectl" "$KUBECTL_DIR/kubectl.sha256"; rmdir "$KUBECTL_DIR"' EXIT
+      cd "$KUBECTL_DIR"
+      curl -fsSLo kubectl https://dl.k8s.io/release/v1.33.6/bin/linux/amd64/kubectl
+      curl -fsSLo kubectl.sha256 https://dl.k8s.io/release/v1.33.6/bin/linux/amd64/kubectl.sha256
+      echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check
+      sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+    )
+
+Em ARM64, use arm64 no lugar de amd64 nas duas URLs. Se alterar K3S_VERSION,
+ajuste a versao do cliente: kubectl deve ficar a no maximo uma versao minor
+de distancia do servidor. Nao baixe simplesmente o cliente mais recente.
+
+3.4. Confira as ferramentas sem acessar ou criar um cluster:
+
+    bash --version
+    az version
+    kubectl version --client
+    helm version --short
+    ssh -V
+    openssl version
+    python3 --version
+    curl --version
+    tar --version
+    command -v az kubectl helm ssh ssh-keygen openssl python3 curl tar
+
+Os executaveis devem ser os do Linux/WSL, nao arquivos .exe em /mnt/c/.
+Nao e necessario instalar tools/requirements.txt na estacao para o deploy:
+as dependencias das apps sao instaladas nas VMs e na imagem construida no ACR.
+
+
+4. AUTENTICAR E REVISAR A CONFIGURACAO
+-------------------------------------
+
+4.1. No terminal Bash do VS Code, autentique-se na conta Azure:
+
+    az login
+
+Se precisar selecionar um tenant especifico, informe o ID correspondente com
+az login --tenant ID_DO_TENANT, sem gravar esse valor no roteiro publico.
+
+Se o navegador nao abrir pelo WSL, use esta alternativa e siga as instrucoes:
+
+    az login --use-device-code
+
+4.2. Liste e selecione a assinatura de destino:
+
+    az account list --query "[].{nome:name,id:id}" -o table
+    az account set --subscription "ID_DA_ASSINATURA"
+    az account show --query "{nome:name,id:id,tenant:tenantId}" -o table
+
+4.3. Crie uma configuracao local, se ainda nao existir, e revise os valores:
+
+    if [ ! -f config/demo.local.env ]; then cp config/demo.env config/demo.local.env; fi
+    code config/demo.local.env
+
+config/demo.env contem somente defaults de exemplo. Guarde informacoes reais
+apenas em config/demo.local.env, ignorado pelo Git, ou nas variaveis do terminal.
+Nao presuma que assinatura, tenant, administrador ou empresa correspondam ao
+ambiente escolhido.
+
+Revise principalmente:
+
+- COMPANY: identificador estavel do ambiente, com 3 a 12 letras minusculas ou
+  digitos, comecando por letra. Ele deriva nomes Azure, certificados e topicos.
+- SUBSCRIPTION_ID e TENANT_ID: use os valores escolhidos, ou deixe os valores
+  padrao vazios no arquivo para que sejam obtidos da sessao Azure CLI.
+- ADMIN_UPN: usuario autorizado no Fabric e e-mail do publisher do APIM.
+  Padrao vazio no arquivo usa o usuario logado.
+- LOCATION: southcentralus no desenho deste pacote.
+- ARC_LOCATION: opcional, definida no terminal se Arc/AIO/Device Registry
+  precisarem de outra regiao suportada. Nao altere sem validar disponibilidade.
+- ALLOWED_SOURCE_IP: vazio detecta o IP publico da estacao; alternativamente,
+  informe o IPv4/CIDR de saida correto da sua rede/VPN.
+- EXPOSE_EDGE_PORTS: true expoe 8883 e 8080 somente para a origem permitida;
+  false mantem os testes desses servicos pela rede interna/VM cliente.
+- SSH_PRIVATE_KEY e SSH_PUB_KEY: caminhos Linux do par de chaves no WSL.
+  O F2 gera o par se faltar. Prefira caminhos exclusivos do laboratorio e
+  confira se os dois arquivos existem antes de reutilizar uma chave.
+- K3S_VERSION, SIZE_K8S, SIZE_SMALL e FABRIC_SKU: mantenha os padroes do pacote
+  salvo se a alteracao de compatibilidade, capacidade e custo for intencional.
+
+Variaveis exportadas no terminal TEM PRIORIDADE sobre os defaults locais e publicos.
+Para garantir que o deploy use a sessao escolhida, execute:
+
+    export SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+    export TENANT_ID="$(az account show --query tenantId -o tsv)"
+    export ADMIN_UPN="$(az ad signed-in-user show --query userPrincipalName -o tsv)"
+
+Se ADMIN_UPN precisar ser outro administrador autorizado, ajuste-o explicitamente.
+Confirme que os comandos acima retornaram valores validos antes de prosseguir.
+
+Para definir a empresa sem editar o arquivo, exemplo:
+
+    export COMPANY="contoso"
+
+Use seu identificador escolhido, nao necessariamente contoso. Mantenha o mesmo
+COMPANY, assinatura e estado local em todas as etapas e retomadas. Em outro
+terminal, repita os exports ou mantenha os valores correspondentes no arquivo.
+Para trabalhar com outra empresa, abra um terminal novo: nao reaproveite uma
+sessao que ja carregou variaveis derivadas pelo source infra/00-env.sh.
+
+
+5. EXECUTAR O PRE-CHECK ANTES DE PROVISIONAR
+-------------------------------------------
+
+Na raiz do projeto, liste as etapas e execute somente F0:
+
+    bash ./deploy.sh list
+    bash ./deploy.sh F0
+
+O pre-check:
+- Confere a presenca das ferramentas, a sessao, nomes e disponibilidade.
+- Instala extensoes ausentes: azure-iot-ops, connectedk8s, k8s-extension, amg
+  e microsoft-fabric. Extensoes ja instaladas nao sao atualizadas por essa rotina.
+- Registra provedores de recurso que faltarem na assinatura.
+- Exibe restricoes dos tamanhos de VM, cotas e IP de origem permitido.
+- Grava estado/log locais; ainda nao cria as VMs ou os servicos da demo.
+
+Portanto, F0 NAO e um dry-run sem alteracoes. O registro de provedores termina
+em segundo plano. Aguarde a conclusao antes de avancar; para consultar um deles:
+
+    az provider show --namespace Microsoft.IoTOperations --query registrationState -o tsv
+
+Repita a consulta para os demais provedores indicados no log, ate Registered.
+Corrija PENDENCIA/ERRO antes de continuar. Leia tambem AVISO/VERIFICAR: a rotina
+nao bloqueia por todos os avisos, nao valida versoes das ferramentas e apenas
+MOSTRA a cota; confira se limite menos uso comporta as 12 vCPU necessarias.
+
+
+6. EXECUTAR O DEPLOY
+--------------------
+
+Escolha UMA das formas abaixo. Mantenha o computador ligado, o terminal aberto
+e a conectividade ativa. Reserve algumas horas; APIM, Arc e AIO incluem esperas.
+
+Opcao A - orquestracao completa, recomendada:
+
+    bash ./deploy.sh all
+
+Executa F0 novamente e depois F1 a F16 na ordem, interrompendo em erro.
+
+Opcao B - execucao manual dos mesmos scripts, um por vez:
+
+NAO cole a lista inteira de uma vez. Espere cada comando terminar, confira o
+resultado e so entao execute o seguinte. O shell interativo pode continuar
+para outra linha mesmo quando o comando anterior falhou.
+
+    bash ./infra/00-preflight.sh        # F0  Ferramentas, nomes, provedores e cota
+    bash ./infra/01-network.sh          # F1  Resource groups, VNet, subnets e NSGs
+    bash ./infra/02-vms.sh              # F2  Tres VMs, IPs publicos e cloud-init
+    bash ./tools/pki.sh                 # F3  Certificados de laboratorio
+    bash ./cloud/20-cloud-base.sh       # F4  Servicos Azure e capacidade Fabric
+    bash ./cluster/10-k3s-node.sh       # F5  K3s, kubeconfig local e teste de storage
+    bash ./cluster/11-arc-connect.sh    # F6  Azure Arc, OIDC e custom locations
+    bash ./aio/30-aio-deploy.sh         # F7  Azure IoT Operations Standard
+    bash ./aio/31-aio-security.sh       # F8  Listener MQTTS, mTLS e autorizacao
+    bash ./ot/run-ot-sim.sh             # F9  Simuladores OPC UA e Sparkplug B
+    bash ./aio/32-assets.sh             # F10 Device, asset e datasets OPC UA
+    bash ./aio/33-dataflows.sh          # F11 Schemas, graphs e data flows
+    bash ./aio/34-observability.sh      # F12 Metricas, logs, OTel e Grafana
+    bash ./aio/35-apps.sh               # F13 Build no ACR e apps no cluster
+    bash ./aio/36-apim-gateway.sh       # F14 API LKV e gateway self-hosted
+    bash ./fabric/40-fabric.sh          # F15 Itens Fabric e comandos KQL
+    bash ./tools/client-setup.sh        # F16 Ferramentas e certificados da VM cliente
+
+Tambem e possivel executar uma unica etapa pelo orquestrador, por exemplo:
+
+
+    source infra/00-env.sh
+
+    bash ./deploy.sh F1
+    bash ./deploy.sh F2
+    bash ./deploy.sh F3
+    bash ./deploy.sh F4
+    bash ./deploy.sh F5
+    bash ./deploy.sh F6
+    bash ./deploy.sh F7
+    bash ./deploy.sh F8
+    bash ./deploy.sh F9
+    bash ./deploy.sh F10
+    bash ./deploy.sh F11
+    bash ./deploy.sh F12
+    bash ./deploy.sh F13
+    bash ./deploy.sh F14
+    bash ./deploy.sh F15
+    bash ./deploy.sh F16
+
+bash ./tools/jit-access.sh --ports ssh-only
+bash ./tools/validate-env.sh --scope cloud
+bash ./tools/validate-env.sh --scope edge
+bash tools/validate-env.sh --scope fabric
+bash tools/validate-env.sh --scope fabric --observe-seconds 90 --max-age-seconds 180
+bash tools/validate-env.sh --help
+
+
+Validação de ingestão
+Na estação, em Bash:
+bash ./tools/ssh.sh client
+
+Dentro da VM cliente:
+source ~/corp-app.env
+
+sub() {
+  mosquitto_sub -h "$MQTT_HOST" -p "$MQTT_PORT" \
+    --cafile "$MQTT_CA" --cert "$MQTT_CERT" --key "$MQTT_KEY" \
+    -V mqttv5 -q 1 -R -F '%t | %P | %p' "$@"
+}
+
+Agora observe cada fonte:
+# OPC UA: cinco mensagens novas do britador
+sub -t "$UNS_ROOT/britador01/raw" -C 5 -W 20
+
+# Sparkplug B: cinco mensagens após decodificação
+sub -t "$UNS_ROOT/transportador02/raw" -C 5 -W 20
+
+# Dados das duas fontes após processamento pelos graphs
+sub -t "$UNS_ROOT/+/ctx" -C 10 -W 20
+
+sub -t "$UNS_ROOT/transportador02/raw" -C 1 -W 20
+sub -t "$COMPANY/+/+/_quarantine/#" -C 3 -W 20
+
+sub -t "$UNS_ROOT/transportador02/raw" -C 1 -W 20
+sub -t "$COMPANY/+/+/_quarantine/#" -C 3 -W 20
+
+sub -t "$UNS_ROOT/+/ctx" -C 10 -W 20
+
+source infra/00-env.sh
+bash ./tools/ssh.sh sim "sudo journalctl -u spb-gw -n 50 --no-pager -o cat"
+kubectl -n "$DEMO_NS" logs deploy/spb-decoder --tail=80 --timestamps
+
+Na VM CLIENTE, onde executou sub, confira:
+bash ./tools/ssh.sh client
+source ~/corp-app.env
+printf 'COMPANY=%s\nUNS_ROOT=%s\nSPB_GROUP=%s\nMQTT_HOST=%s\n' "$COMPANY" "$UNS_ROOT" "$SPB_GROUP" "$MQTT_HOST"
+sub -t "$UNS_ROOT/transportador02/raw" -C 5 -W 20
+
+
+source infra/00-env.sh
+
+kubectl -n "$DEMO_NS" rollout restart deployment/spb-decoder
+kubectl -n "$DEMO_NS" rollout status deployment/spb-decoder --timeout=120s
+kubectl -n "$DEMO_NS" logs deployment/spb-decoder --since=2m --tail=30
+bash ./tools/ssh.sh sim "sudo systemctl restart spb-gw"
+
+
+source infra/00-env.sh
+kubectl -n azure-iot-operations get dataflowgraphs,dataflowprofiles
+kubectl -n azure-iot-operations get dataflowgraphs -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{.status}{"\n\n"}{end}'
+kubectl -n azure-iot-operations get pods --show-labels | grep -Ei 'dataflow|stateless'
+kubectl -n azure-iot-operations logs -l app=dataflow --all-containers=true --tail=100 --prefix
+
+kubectl -n azure-iot-operations logs aio-dataflow-pf-stateless-0 --tail=120 --timestamps
+kubectl -n azure-iot-operations logs aio-wasm-graph-controller-0 --tail=120 --timestamps
+kubectl -n azure-iot-operations describe dataflowgraph dfg-q-transportador02
+
+
+
+
+
+
+
+Nao pule dependencias: F7 precisa de F4/F5/F6; F8 e F9 precisam da PKI de F3;
+F13 e F14 precisam do cluster e dos servicos de nuvem.
+
+No F5, confirme "RWOP OK em local-path" antes de avancar. O helper
+cluster/12-storage-check.sh pode emitir AVISO de falha e terminar com sucesso;
+nesse caso, resolva o provisionamento ReadWriteOncePod antes do AIO.
+Um retorno zero do orquestrador nao substitui a leitura dos avisos e o checklist.
+
+
+7. CONCLUIR OS PASSOS MANUAIS DO FABRIC
+--------------------------------------
+
+F15 cria os itens e aplica KQL, mas nao conecta todo o fluxo de dados.
+Depois das etapas automatizadas, abra https://app.fabric.microsoft.com e:
+
+1. Acesse ws-<COMPANY>-ot-streaming e abra o Eventstream es-uns.
+2. Adicione seis fontes Azure Event Hubs, uma por hub abaixo. Use o namespace
+   ehns-<COMPANY>-<sufixo>, consumer group fabric-es e a politica fabric-listen
+   (somente Listen). Obtenha a credencial no portal Azure; nao a salve neste
+   arquivo, no historico do terminal, em logs ou no controle de versao.
+3. Configure destinos no Eventhouse eh-<COMPANY>, banco uns, com ingestao direta:
+
+   Event hub       | Tabela             | Mapeamento JSON
+   uns-raw         | bronze_raw         | map_raw
+   uns-ctx         | silver_ctx         | map_ctx
+   uns-agg         | gold_edge_agg      | map_agg
+   uns-evt         | events             | map_evt
+   uns-quarantine  | bronze_quarantine  | map_q
+   uns-canary      | canary             | map_canary
+
+4. Adicione lh_<COMPANY>_uns como segundo destino da fonte uns-raw e publique
+   as alteracoes do Eventstream.
+5. Configure Activator e os blocos do dashboard rtd-<COMPANY>-ot conforme
+   RUNBOOK.md, secao F15, usando fabric/03-demo-queries.kql.
+   Se F15 nao conseguiu criar o dashboard pela API, crie-o pelo portal.
+
+
+8. VERIFICAR O RESULTADO NO TERMINAL INTEGRADO
+--------------------------------------------
+
+Apos F5, o kubeconfig existe, mas foi exportado no processo do script, nao
+necessariamente no seu terminal. Apos o deploy, carregue o ambiente:
+
+    source infra/00-env.sh
+    kubectl get nodes -o wide
+    kubectl -n azure-arc get pods
+    kubectl -n azure-iot-operations get pods
+    kubectl -n azure-iot-operations get svc lst-ext
+    kubectl -n "$DEMO_NS" get deployments,pods,svc
+    az connectedk8s show -g "$RG_AIO" -n "$CLUSTER" --query connectivityStatus -o tsv
+    az iot ops show -g "$RG_AIO" -n "$AIO_INST" --tree
+    az iot ops check
+    bash ./tools/ssh.sh ip
+
+Esperado: um no Ready, Arc Connected, pods dos servicos ativos Running/Ready
+e listener na porta 8883. Investigue CrashLoopBackOff, ImagePullBackOff ou pods
+Pending persistentes. Jobs concluidos podem aparecer Completed. loadgen com
+zero replicas e o Job bad-publisher suspenso sao intencionais.
+
+O endereco interno do ServiceLB pode ser 10.50.1.4; a estacao acessa o servico
+pelo IP publico da VM, respeitando o NSG e EXPOSE_EDGE_PORTS.
+
+No portal Azure, confira Incoming Messages nos Event Hubs dos fluxos ativos.
+No Fabric, apos publicar o Eventstream, execute no banco uns:
+
+    canary | summarize max(sourceTs)
+
+O timestamp deve continuar avancando. Criar os recursos nao comprova, sozinho,
+que a ingestao ponta a ponta esta funcionando.
+
+Para entrar na VM cliente pelo mesmo terminal:
+
+    bash ./tools/ssh.sh client
+
+  -> Acesso: ./tools/ssh.sh sim | aio | client
+
+SOMENTE dentro da VM cliente, carregue as ferramentas preparadas por F16:
+
+    source ~/corp-app.env
+
+Para replay do Event Hubs, faca az login tambem nessa VM. Use exit para voltar
+ao terminal WSL da estacao antes de executar outros scripts de deploy.
+
+
+9. LOGS, RETOMADA E PROBLEMAS COMUNS
+-----------------------------------
+
+Os logs ficam em logs/<COMPANY>/ e o estado local em .state/<COMPANY>/.
+Pelo orquestrador, as etapas compartilham o log da execucao de deploy.sh;
+scripts executados isoladamente geram seu proprio log.
+
+Para acompanhar o log mais recente em OUTRO terminal Bash, com a mesma empresa:
+
+    source infra/00-env.sh
+    ls -lt "$LOG_DIR"
+    tail -f "$(ls -t "$LOG_DIR"/*.log | head -n 1)"
+
+Ctrl+C encerra somente esse acompanhamento, nao o deploy no outro terminal.
+
+Apos corrigir a causa de uma falha, retome da etapa que falhou, por exemplo:
+
+    bash ./deploy.sh from F7
+
+Ou repita somente uma etapa, sem executar automaticamente as seguintes:
+
+    bash ./deploy.sh F11
+
+Os scripts procuram reaproveitar recursos existentes, mas algumas etapas
+reaplicam configuracoes ou renovam tokens. Reexecucao nao e rollback.
+Preserve .state/<COMPANY>: contem sufixo, PKI e kubeconfig necessarios para
+reutilizar o ambiente. Nao versione estado, chaves, certificados privados,
+credenciais ou logs com dados sensiveis.
+
+Problemas frequentes:
+
+- "bash nao reconhecido": o terminal ainda e PowerShell/CMD. Reabra em WSL/Bash.
+- "$'\\r': command not found", "bash\\r" ou erros com CRLF: abra o arquivo
+  indicado no VS Code, altere CRLF para LF na barra de status e salve.
+- "Permission denied" ao executar .sh: use bash ./caminho/script.sh como neste
+  guia; nao e necessario marcar todos os arquivos como executaveis.
+- Azure CLI sem sessao ou assinatura errada: autentique no WSL e repita a
+  selecao e os exports da secao 4. Confira valores herdados no terminal.
+- Comando/argumento az desconhecido: confira az version, az extension list
+  -o table e o --help do comando afetado. F0 nao atualiza extensoes existentes.
+- AuthorizationFailed/403: confira RBAC, registro de provedores e propagacao
+  das atribuicoes; no Fabric, confira tambem capacidade e permissoes do tenant.
+- SSH ou kubectl com timeout: confira se as VMs estao ligadas, a VPN/firewall
+  e ALLOWED_SOURCE_IP. Se o IP publico da estacao mudou, ajuste a configuracao
+  e execute novamente bash ./infra/01-network.sh.
+- Kubeconfig ausente: conclua F5 e execute source infra/00-env.sh no terminal.
+- F15 falha ou nao recebe dados: confira capacidade ativa, administrador,
+  fontes/destinos publicados e mapeamentos do Eventstream.
+
+
+10. PAUSAR, RETOMAR OU REMOVER O LABORATORIO (OPCIONAL)
+-----------------------------------------------------
+
+Estes comandos NAO fazem parte da sequencia de deploy. Confirme a empresa e
+a assinatura antes de executa-los.
+
+Pausar VMs e suspender a capacidade Fabric:
+
+    bash ./tools/lab-stop.sh
+
+Retomar e atualizar as regras de entrada para o IP configurado/atual:
+
+    bash ./tools/lab-start.sh
+
+O start solicita a partida das VMs sem aguardar toda a inicializacao. Espere
+alguns minutos e repita o checklist da secao 8.
+
+A pausa NAO zera custos: Event Hubs Standard, APIM Developer, IPs publicos,
+discos e outros recursos persistentes continuam sujeitos a cobranca.
+F2 tambem configura desligamento automatico das VMs as 01:00 UTC; isso nao
+suspende automaticamente a capacidade Fabric nem os demais servicos.
+
+REMOCAO IRREVERSIVEL - execute apenas para descartar o ambiente inteiro:
+
+    bash ./infra/98-teardown.sh
+
+O script pede o nome da empresa, remove o workspace Fabric e os dois resource
+groups, e tenta purgar Key Vault e APIM excluidos. Isso afeta TODOS os recursos
+dentro desses grupos. Nao adicione recursos compartilhados a esses grupos.
+
+
+11. REFERENCIAS OFICIAIS
+------------------------
+
+WSL e terminal integrado:
+https://learn.microsoft.com/windows/wsl/install
+https://code.visualstudio.com/docs/remote/wsl
+
+Azure CLI no Ubuntu:
+https://learn.microsoft.com/cli/azure/install-azure-cli-linux?pivots=apt
+
+kubectl e compatibilidade de versoes:
+https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/
+
+Instalacao do Helm e instalador oficial da linha 3 utilizado neste guia:
+https://helm.sh/docs/intro/install/
+https://github.com/helm/helm/blob/main/scripts/get-helm-3
+
+Requisitos e preparacao do Azure IoT Operations:
+https://learn.microsoft.com/azure/iot-operations/deploy-iot-ops/overview-deploy
+https://learn.microsoft.com/azure/iot-operations/deploy-iot-ops/howto-prepare-cluster

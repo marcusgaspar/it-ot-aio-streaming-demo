@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2440" height="1640" viewBox="0 0 2440 1640" role="img" aria-labelledby="diagram-title diagram-description">
+<title id="diagram-title">Microsoft Fabric: fluxo final do Eventstream es-uns</title>
+<desc id="diagram-description">Seis fontes Azure Event Hubs alimentam es-uns-stream. Seis filtros por _uns_topic e seis streams derivados separam os dados para seis tabelas do Eventhouse. Somente s-raw tambem alimenta o Lakehouse.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#64748b"/></marker></defs>
+<rect width="2440" height="1640" fill="#ffffff"/>
+<rect id="canvas" data-role="container" x="20" y="120" width="2400" height="1490" rx="14" fill="none" stroke="#94a3b8" stroke-width="2"/>
+<rect id="eventhouse-group" data-role="container" x="1770" y="400" width="620" height="975" rx="14" fill="none" stroke="#107C10" stroke-width="2"/>
+<path id="in-raw" data-from="source-raw" data-to="default-stream" d="M 370 530 L 420 905" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="select-raw" data-from="default-stream" data-to="filter-raw" d="M 740 905 L 850 530" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="derive-raw" data-from="filter-raw" data-to="stream-raw" d="M 1260 530 L 1370 530" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="ingest-raw" data-from="stream-raw" data-to="eventhouse-raw" d="M 1630 530 L 1800 530" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="in-ctx" data-from="source-ctx" data-to="default-stream" d="M 370 680 L 420 905" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="select-ctx" data-from="default-stream" data-to="filter-ctx" d="M 740 905 L 850 680" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="derive-ctx" data-from="filter-ctx" data-to="stream-ctx" d="M 1260 680 L 1370 680" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="ingest-ctx" data-from="stream-ctx" data-to="eventhouse-ctx" d="M 1630 680 L 1800 680" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="in-agg" data-from="source-agg" data-to="default-stream" d="M 370 830 L 420 905" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="select-agg" data-from="default-stream" data-to="filter-agg" d="M 740 905 L 850 830" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="derive-agg" data-from="filter-agg" data-to="stream-agg" d="M 1260 830 L 1370 830" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="ingest-agg" data-from="stream-agg" data-to="eventhouse-agg" d="M 1630 830 L 1800 830" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="in-evt" data-from="source-evt" data-to="default-stream" d="M 370 980 L 420 905" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="select-evt" data-from="default-stream" data-to="filter-evt" d="M 740 905 L 850 980" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="derive-evt" data-from="filter-evt" data-to="stream-evt" d="M 1260 980 L 1370 980" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="ingest-evt" data-from="stream-evt" data-to="eventhouse-evt" d="M 1630 980 L 1800 980" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="in-quarantine" data-from="source-quarantine" data-to="default-stream" d="M 370 1130 L 420 905" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="select-quarantine" data-from="default-stream" data-to="filter-quarantine" d="M 740 905 L 850 1130" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="derive-quarantine" data-from="filter-quarantine" data-to="stream-quarantine" d="M 1260 1130 L 1370 1130" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="ingest-quarantine" data-from="stream-quarantine" data-to="eventhouse-quarantine" d="M 1630 1130 L 1800 1130" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="in-canary" data-from="source-canary" data-to="default-stream" d="M 370 1280 L 420 905" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="select-canary" data-from="default-stream" data-to="filter-canary" d="M 740 905 L 850 1280" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="derive-canary" data-from="filter-canary" data-to="stream-canary" d="M 1260 1280 L 1370 1280" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="ingest-canary" data-from="stream-canary" data-to="eventhouse-canary" d="M 1630 1280 L 1800 1280" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path id="archive-raw" data-from="stream-raw" data-to="lakehouse" d="M 1630 530 L 1700 530 L 1700 380" fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect id="configuration" data-role="note" x="50" y="140" width="2340" height="100" rx="14" fill="#F3F2F1" stroke="#64748b" stroke-width="2"/>
+<rect id="default-stream" data-role="default-stream" x="420" y="845" width="320" height="120" rx="14" fill="#E8DAEF" stroke="#5C2D91" stroke-width="2"/>
+<rect id="lakehouse" data-role="lakehouse" x="1370" y="270" width="1000" height="110" rx="14" fill="#DFF6DD" stroke="#107C10" stroke-width="2"/>
+<rect id="source-raw" data-role="source" x="70" y="470" width="300" height="120" rx="14" fill="#CFE4FA" stroke="#0078D4" stroke-width="2"/>
+<rect id="filter-raw" data-role="filter" x="850" y="470" width="410" height="120" rx="14" fill="#FFF4CE" stroke="#F7630C" stroke-width="2"/>
+<rect id="stream-raw" data-role="derived-stream" x="1370" y="470" width="260" height="120" rx="14" fill="#E8DAEF" stroke="#5C2D91" stroke-width="2"/>
+<rect id="eventhouse-raw" data-role="eventhouse" x="1800" y="470" width="550" height="120" rx="14" fill="#DFF6DD" stroke="#107C10" stroke-width="2"/>
+<rect id="source-ctx" data-role="source" x="70" y="620" width="300" height="120" rx="14" fill="#CFE4FA" stroke="#0078D4" stroke-width="2"/>
+<rect id="filter-ctx" data-role="filter" x="850" y="620" width="410" height="120" rx="14" fill="#FFF4CE" stroke="#F7630C" stroke-width="2"/>
+<rect id="stream-ctx" data-role="derived-stream" x="1370" y="620" width="260" height="120" rx="14" fill="#E8DAEF" stroke="#5C2D91" stroke-width="2"/>
+<rect id="eventhouse-ctx" data-role="eventhouse" x="1800" y="620" width="550" height="120" rx="14" fill="#DFF6DD" stroke="#107C10" stroke-width="2"/>
+<rect id="source-agg" data-role="source" x="70" y="770" width="300" height="120" rx="14" fill="#CFE4FA" stroke="#0078D4" stroke-width="2"/>
+<rect id="filter-agg" data-role="filter" x="850" y="770" width="410" height="120" rx="14" fill="#FFF4CE" stroke="#F7630C" stroke-width="2"/>
+<rect id="stream-agg" data-role="derived-stream" x="1370" y="770" width="260" height="120" rx="14" fill="#E8DAEF" stroke="#5C2D91" stroke-width="2"/>
+<rect id="eventhouse-agg" data-role="eventhouse" x="1800" y="770" width="550" height="120" rx="14" fill="#DFF6DD" stroke="#107C10" stroke-width="2"/>
+<rect id="source-evt" data-role="source" x="70" y="920" width="300" height="120" rx="14" fill="#CFE4FA" stroke="#0078D4" stroke-width="2"/>
+<rect id="filter-evt" data-role="filter" x="850" y="920" width="410" height="120" rx="14" fill="#FFF4CE" stroke="#F7630C" stroke-width="2"/>
+<rect id="stream-evt" data-role="derived-stream" x="1370" y="920" width="260" height="120" rx="14" fill="#E8DAEF" stroke="#5C2D91" stroke-width="2"/>
+<rect id="eventhouse-evt" data-role="eventhouse" x="1800" y="920" width="550" height="120" rx="14" fill="#DFF6DD" stroke="#107C10" stroke-width="2"/>
+<rect id="source-quarantine" data-role="source" x="70" y="1070" width="300" height="120" rx="14" fill="#CFE4FA" stroke="#0078D4" stroke-width="2"/>
+<rect id="filter-quarantine" data-role="filter" x="850" y="1070" width="410" height="120" rx="14" fill="#FFF4CE" stroke="#F7630C" stroke-width="2"/>
+<rect id="stream-quarantine" data-role="derived-stream" x="1370" y="1070" width="260" height="120" rx="14" fill="#E8DAEF" stroke="#5C2D91" stroke-width="2"/>
+<rect id="eventhouse-quarantine" data-role="eventhouse" x="1800" y="1070" width="550" height="120" rx="14" fill="#DFF6DD" stroke="#107C10" stroke-width="2"/>
+<rect id="source-canary" data-role="source" x="70" y="1220" width="300" height="120" rx="14" fill="#CFE4FA" stroke="#0078D4" stroke-width="2"/>
+<rect id="filter-canary" data-role="filter" x="850" y="1220" width="410" height="120" rx="14" fill="#FFF4CE" stroke="#F7630C" stroke-width="2"/>
+<rect id="stream-canary" data-role="derived-stream" x="1370" y="1220" width="260" height="120" rx="14" fill="#E8DAEF" stroke="#5C2D91" stroke-width="2"/>
+<rect id="eventhouse-canary" data-role="eventhouse" x="1800" y="1220" width="550" height="120" rx="14" fill="#DFF6DD" stroke="#107C10" stroke-width="2"/>
+<rect id="routing-note" data-role="note" x="50" y="1410" width="2340" height="160" rx="14" fill="#F3F2F1" stroke="#64748b" stroke-width="2"/>
+<text id="title" x="50" y="72.7" font-family="Segoe UI, Arial, sans-serif" font-size="34" text-anchor="start" fill="#000000">
+<tspan x="50" y="72.7">Microsoft Fabric | es-uns: fluxo final para reproduzir</tspan>
+</text>
+<text id="configuration-text" x="64" y="182.8" font-family="Segoe UI, Arial, sans-serif" font-size="18" text-anchor="start" fill="#000000">
+<tspan x="64" y="182.8">Workspace: ws-contoso-ot-streaming | Eventstream: es-uns</tspan>
+<tspan x="64" y="208">Fontes: ehns-contoso-&lt;sufixo&gt; | SAS fabric-listen | consumer group fabric-es | formato JSON</tspan>
+</text>
+<text id="sources-heading" x="70" y="437.55" font-family="Segoe UI, Arial, sans-serif" font-size="21" text-anchor="start" fill="#000000">
+<tspan x="70" y="437.55">1. Fontes existentes</tspan>
+</text>
+<text id="filters-heading" x="850" y="437.55" font-family="Segoe UI, Arial, sans-serif" font-size="21" text-anchor="start" fill="#000000">
+<tspan x="850" y="437.55">2. Filter: _uns_topic</tspan>
+</text>
+<text id="streams-heading" x="1370" y="437.55" font-family="Segoe UI, Arial, sans-serif" font-size="21" text-anchor="start" fill="#000000">
+<tspan x="1370" y="437.55">3. Derived stream</tspan>
+</text>
+<text id="targets-heading" x="1800" y="436" font-family="Segoe UI, Arial, sans-serif" font-size="20" text-anchor="start" fill="#000000">
+<tspan x="1800" y="436">4. Eventhouse: eh-contoso / uns</tspan>
+</text>
+<text id="default-stream-text" x="580" y="897.4" font-family="Segoe UI, Arial, sans-serif" font-size="19" text-anchor="middle" fill="#000000">
+<tspan x="580" y="897.4">es-uns-stream</tspan>
+<tspan x="580" y="924">combina as 6 fontes</tspan>
+</text>
+<text id="lakehouse-text" x="1870" y="316.6" font-family="Segoe UI, Arial, sans-serif" font-size="21" text-anchor="middle" fill="#000000">
+<tspan x="1870" y="316.6">Lakehouse: lh_contoso_uns</tspan>
+<tspan x="1870" y="346">Segundo destino de s-raw; nao recebe os outros cinco ramos</tspan>
+</text>
+<text id="source-raw-text" x="220" y="522" font-family="Segoe UI, Arial, sans-serif" font-size="20" text-anchor="middle" fill="#000000">
+<tspan x="220" y="522">uns-raw</tspan>
+<tspan x="220" y="550">Azure Event Hubs</tspan>
+</text>
+<text id="filter-raw-text" x="1055" y="522.8" font-family="Segoe UI, Arial, sans-serif" font-size="18" text-anchor="middle" fill="#000000">
+<tspan x="1055" y="522.8">f-raw</tspan>
+<tspan x="1055" y="548">G E termina em &apos;/raw&apos;</tspan>
+</text>
+<text id="stream-raw-text" x="1500" y="522.4" font-family="Segoe UI, Arial, sans-serif" font-size="19" text-anchor="middle" fill="#000000">
+<tspan x="1500" y="522.4">s-raw</tspan>
+<tspan x="1500" y="549">Derived stream</tspan>
+</text>
+<text id="eventhouse-raw-text" x="2075" y="521.2" font-family="Segoe UI, Arial, sans-serif" font-size="22" text-anchor="middle" fill="#000000">
+<tspan x="2075" y="521.2">bronze_raw</tspan>
+<tspan x="2075" y="552">JSON: map_raw</tspan>
+</text>
+<text id="source-ctx-text" x="220" y="672" font-family="Segoe UI, Arial, sans-serif" font-size="20" text-anchor="middle" fill="#000000">
+<tspan x="220" y="672">uns-ctx</tspan>
+<tspan x="220" y="700">Azure Event Hubs</tspan>
+</text>
+<text id="filter-ctx-text" x="1055" y="672.8" font-family="Segoe UI, Arial, sans-serif" font-size="18" text-anchor="middle" fill="#000000">
+<tspan x="1055" y="672.8">f-ctx</tspan>
+<tspan x="1055" y="698">G E termina em &apos;/ctx&apos;</tspan>
+</text>
+<text id="stream-ctx-text" x="1500" y="672.4" font-family="Segoe UI, Arial, sans-serif" font-size="19" text-anchor="middle" fill="#000000">
+<tspan x="1500" y="672.4">s-ctx</tspan>
+<tspan x="1500" y="699">Derived stream</tspan>
+</text>
+<text id="eventhouse-ctx-text" x="2075" y="671.2" font-family="Segoe UI, Arial, sans-serif" font-size="22" text-anchor="middle" fill="#000000">
+<tspan x="2075" y="671.2">silver_ctx</tspan>
+<tspan x="2075" y="702">JSON: map_ctx</tspan>
+</text>
+<text id="source-agg-text" x="220" y="822" font-family="Segoe UI, Arial, sans-serif" font-size="20" text-anchor="middle" fill="#000000">
+<tspan x="220" y="822">uns-agg</tspan>
+<tspan x="220" y="850">Azure Event Hubs</tspan>
+</text>
+<text id="filter-agg-text" x="1055" y="822.8" font-family="Segoe UI, Arial, sans-serif" font-size="18" text-anchor="middle" fill="#000000">
+<tspan x="1055" y="822.8">f-agg</tspan>
+<tspan x="1055" y="848">G E termina em &apos;/agg&apos;</tspan>
+</text>
+<text id="stream-agg-text" x="1500" y="822.4" font-family="Segoe UI, Arial, sans-serif" font-size="19" text-anchor="middle" fill="#000000">
+<tspan x="1500" y="822.4">s-agg</tspan>
+<tspan x="1500" y="849">Derived stream</tspan>
+</text>
+<text id="eventhouse-agg-text" x="2075" y="821.2" font-family="Segoe UI, Arial, sans-serif" font-size="22" text-anchor="middle" fill="#000000">
+<tspan x="2075" y="821.2">gold_edge_agg</tspan>
+<tspan x="2075" y="852">JSON: map_agg</tspan>
+</text>
+<text id="source-evt-text" x="220" y="972" font-family="Segoe UI, Arial, sans-serif" font-size="20" text-anchor="middle" fill="#000000">
+<tspan x="220" y="972">uns-evt</tspan>
+<tspan x="220" y="1000">Azure Event Hubs</tspan>
+</text>
+<text id="filter-evt-text" x="1055" y="972.8" font-family="Segoe UI, Arial, sans-serif" font-size="18" text-anchor="middle" fill="#000000">
+<tspan x="1055" y="972.8">f-evt</tspan>
+<tspan x="1055" y="998">G E termina em &apos;/evt&apos;</tspan>
+</text>
+<text id="stream-evt-text" x="1500" y="972.4" font-family="Segoe UI, Arial, sans-serif" font-size="19" text-anchor="middle" fill="#000000">
+<tspan x="1500" y="972.4">s-evt</tspan>
+<tspan x="1500" y="999">Derived stream</tspan>
+</text>
+<text id="eventhouse-evt-text" x="2075" y="971.2" font-family="Segoe UI, Arial, sans-serif" font-size="22" text-anchor="middle" fill="#000000">
+<tspan x="2075" y="971.2">events</tspan>
+<tspan x="2075" y="1002">JSON: map_evt</tspan>
+</text>
+<text id="source-quarantine-text" x="220" y="1122" font-family="Segoe UI, Arial, sans-serif" font-size="20" text-anchor="middle" fill="#000000">
+<tspan x="220" y="1122">uns-quarantine</tspan>
+<tspan x="220" y="1150">Azure Event Hubs</tspan>
+</text>
+<text id="filter-quarantine-text" x="1055" y="1122.8" font-family="Segoe UI, Arial, sans-serif" font-size="18" text-anchor="middle" fill="#000000">
+<tspan x="1055" y="1122.8">f-quarantine</tspan>
+<tspan x="1055" y="1148">contem &apos;/_quarantine/&apos;</tspan>
+</text>
+<text id="stream-quarantine-text" x="1500" y="1122.4" font-family="Segoe UI, Arial, sans-serif" font-size="19" text-anchor="middle" fill="#000000">
+<tspan x="1500" y="1122.4">s-quarantine</tspan>
+<tspan x="1500" y="1149">Derived stream</tspan>
+</text>
+<text id="eventhouse-quarantine-text" x="2075" y="1121.2" font-family="Segoe UI, Arial, sans-serif" font-size="22" text-anchor="middle" fill="#000000">
+<tspan x="2075" y="1121.2">bronze_quarantine</tspan>
+<tspan x="2075" y="1152">JSON: map_q</tspan>
+</text>
+<text id="source-canary-text" x="220" y="1272" font-family="Segoe UI, Arial, sans-serif" font-size="20" text-anchor="middle" fill="#000000">
+<tspan x="220" y="1272">uns-canary</tspan>
+<tspan x="220" y="1300">Azure Event Hubs</tspan>
+</text>
+<text id="filter-canary-text" x="1055" y="1272.8" font-family="Segoe UI, Arial, sans-serif" font-size="18" text-anchor="middle" fill="#000000">
+<tspan x="1055" y="1272.8">f-canary</tspan>
+<tspan x="1055" y="1298">comeca com &apos;contoso/_canary/&apos;</tspan>
+</text>
+<text id="stream-canary-text" x="1500" y="1272.4" font-family="Segoe UI, Arial, sans-serif" font-size="19" text-anchor="middle" fill="#000000">
+<tspan x="1500" y="1272.4">s-canary</tspan>
+<tspan x="1500" y="1299">Derived stream</tspan>
+</text>
+<text id="eventhouse-canary-text" x="2075" y="1271.2" font-family="Segoe UI, Arial, sans-serif" font-size="22" text-anchor="middle" fill="#000000">
+<tspan x="2075" y="1271.2">canary</tspan>
+<tspan x="2075" y="1302">JSON: map_canary</tspan>
+</text>
+<text id="routing-note-text" x="64" y="1470.2" font-family="Segoe UI, Arial, sans-serif" font-size="18" text-anchor="start" fill="#000000">
+<tspan x="64" y="1470.2">G (raw/ctx/agg/evt): _uns_topic nao contem &apos;/_quarantine/&apos; E nao comeca com &apos;contoso/_canary/&apos;.</tspan>
+<tspan x="64" y="1495.4">Combine as condicoes com AND. Preserve o JSON original. Os nomes f-* e s-* sao sugeridos.</tspan>
+<tspan x="64" y="1520.6">Eventhouse: Direct ingestion. Depois de Publish: Live view &gt; Configure &gt; banco uns &gt; tabela + mapeamento JSON.</tspan>
+</text>
+</svg>

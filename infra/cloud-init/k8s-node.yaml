@@ -1,0 +1,12 @@
+#cloud-config
+# No unico do K3s. Nada de Azure CLI ou Helm aqui: Arc, AIO, kubectl e helm rodam da estacao pela API publica (6443).
+package_update: true
+packages: [jq, curl, mosquitto-clients, nfs-common]
+write_files:
+  - path: /etc/sysctl.d/99-aio.conf
+    content: |
+      fs.inotify.max_user_instances=8192
+      fs.inotify.max_user_watches=524288
+      fs.file-max=100000
+runcmd:
+  - sysctl --system

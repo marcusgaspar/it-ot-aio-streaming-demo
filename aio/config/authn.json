@@ -1,0 +1,25 @@
+{
+  "authenticationMethods": [
+    {
+      "method": "X509",
+      "x509Settings": {
+        "trustedClientCaCert": "client-ca",
+        "authorizationAttributes": {
+          "otdevices": {
+            "subject": "CN = __COMPANY_DISPLAY__ Lab OT Devices CA",
+            "attributes": {
+              "role": "ot-gateway",
+              "site": "__UNS_SITE__"
+            }
+          },
+          "corpapps": {
+            "subject": "CN = __COMPANY_DISPLAY__ Lab Corp Apps CA",
+            "attributes": {
+              "role": "corp-app"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

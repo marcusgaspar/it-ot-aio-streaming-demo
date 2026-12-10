@@ -1,0 +1,14 @@
+// Consultas para o roteiro da demo
+// Taxa por ativo e camada (DAT-002: 2 frequencias do mesmo ativo)
+bronze_raw | where enqueued > ago(15m) | summarize msgs = count() by uns_topic, bin(enqueued, 1m) | render timechart
+// Prova de zero perda durante a queda de link (DAT-006 / PER-003)
+fn_canary_gaps(2h)
+fn_canary_dups(2h)
+// Latencia p95 fim a fim
+fn_latency(1h) | render timechart
+// Quarentena com motivo e payload original (MOD-006)
+bronze_quarantine | top 20 by enqueued desc
+// Rastreabilidade de um valor (MOD-002)
+fn_trace("britador01", toscalar(silver_ctx | where asset == "britador01" | top 1 by sourceTs desc | project seq) - 120)
+// Padronizacao: dois ativos de origens diferentes (OPC UA x Sparkplug) com o mesmo envelope (MOD-004)
+silver_ctx | where enqueued > ago(5m) | summarize arg_max(sourceTs, *) by asset | project asset, transform, schemaVersion, measures

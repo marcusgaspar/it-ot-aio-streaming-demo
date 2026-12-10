@@ -1,0 +1,30 @@
+// Somente consulta. Colunas consumidas por tools/validate_environment.py.
+let raw = bronze_raw
+    | project Layer = "raw", Asset = tostring(split(uns_topic, "/")[-2]),
+              EventTime = enqueued, Seq = tolong(0),
+              Bad = isempty(uns_topic) or uns_topic !endswith "/raw"
+                    or uns_topic contains "/_quarantine/" or uns_topic contains "/_canary/";
+let ctx = silver_ctx
+    | project Layer = "ctx", Asset = asset, EventTime = sourceTs, Seq = seq,
+              Bad = isempty(uns_topic) or uns_topic !endswith "/ctx"
+                    or uns_topic contains "/_quarantine/" or uns_topic contains "/_canary/";
+let agg = gold_edge_agg
+    | project Layer = "agg", Asset = tostring(split(uns_topic, "/")[-2]),
+              EventTime = enqueued, Seq = tolong(0),
+              Bad = isempty(uns_topic) or uns_topic !endswith "/agg"
+                    or uns_topic contains "/_quarantine/" or uns_topic contains "/_canary/";
+let evt = events
+    | project Layer = "evt", Asset = tostring(split(uns_topic, "/")[-2]),
+              EventTime = enqueued, Seq = tolong(0),
+              Bad = isempty(uns_topic) or uns_topic !endswith "/evt"
+                    or uns_topic contains "/_quarantine/" or uns_topic contains "/_canary/";
+let quarantine = bronze_quarantine
+    | project Layer = "quarantine", Asset = "quarantine", EventTime = enqueued, Seq = tolong(0),
+              Bad = isempty(uns_topic) or uns_topic !contains "/_quarantine/";
+let edge_canary = canary
+    | project Layer = "canary", Asset = canary, EventTime = sourceTs, Seq = seq,
+              Bad = isempty(uns_topic) or uns_topic !contains "/_canary/";
+union raw, ctx, agg, evt, quarantine, edge_canary
+| where EventTime > ago(15m)
+| summarize Count = count(), Invalid = countif(Bad), arg_max(EventTime, Seq) by Layer, Asset
+| project Layer, Asset, Count, Last = EventTime, Invalid, Seq
