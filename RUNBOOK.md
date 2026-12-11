@@ -521,6 +521,8 @@ Os passos abaixo são feitos no [portal Microsoft Fabric](https://app.fabric.mic
 4. Crie o Activator act-contoso-ot com duas regras: alarme em uns-evt com mensagem no Teams, e corrente_motor_a acima do limite por 30 s em silver_ctx.
 5. No rtd-contoso-ot, crie os blocos com as consultas de fabric/03-demo-queries.kql.
 
+   Para uma versão completa com três páginas e 15 visuais, use o [guia do Real-Time Dashboard](docs/realtime-dashboard.md), o [catálogo KQL](fabric/05-dashboard-queries.kql) e o [gerador da definição](fabric/build_dashboard.py). A definição usa intervalo inicial de 15 minutos, atualização fixa de 30 s e estados explícitos para ausência de dados. Importe em um novo item para preservar o dashboard existente; o gerador não publica nem altera recursos automaticamente.
+
 Referências oficiais: [conector Azure Event Hubs no Eventstream](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/add-source-azure-event-hubs), [streams padrão e derivados](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/create-default-derived-streams), [destino Eventhouse e ingestão direta](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/add-destination-kql-database) e [edição e publicação do Eventstream](https://learn.microsoft.com/fabric/real-time-intelligence/event-streams/edit-publish).
 
 ## F16. VM cliente de TI

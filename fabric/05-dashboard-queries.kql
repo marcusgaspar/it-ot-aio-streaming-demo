@@ -1,0 +1,169 @@
+// Real-Time Dashboard queries. _startTime and _endTime are dashboard parameters.
+// Run one @tile block at a time; the builder loads the same blocks into the dashboard.
+
+// @tile assets
+datatable(asset:string, Origem:string)
+[
+    "britador01", "OPC UA",
+    "transportador02", "Sparkplug B"
+]
+| join kind=leftouter (
+    silver_ctx
+    | where sourceTs between (_startTime .. _endTime)
+    | where asset in ("britador01", "transportador02")
+    | summarize arg_max(sourceTs, edgeTs, seq, measures) by asset
+) on asset
+| extend Estado = case(
+    isnull(sourceTs), "SEM DADOS",
+    sourceTs > now() + 5s, "RELOGIO FUTURO",
+    sourceTs < now() - 2m, "ATRASADO",
+    "RECEBENDO")
+| project Ativo=asset, Origem, Estado, UltimaOrigem=sourceTs,
+          Idade_s=round((now() - sourceTs) / 1s, 1), Sequencia=seq, Medidas=measures
+
+// @tile crusher-current
+silver_ctx
+| where sourceTs between (_startTime .. _endTime) and asset == "britador01"
+| summarize Corrente_A=avg(toreal(measures.corrente_motor_a)) by Tempo=bin(sourceTs, 10s)
+| order by Tempo asc
+
+// @tile crusher-rpm
+silver_ctx
+| where sourceTs between (_startTime .. _endTime) and asset == "britador01"
+| summarize RPM=avg(toreal(measures.rpm)) by Tempo=bin(sourceTs, 10s)
+| order by Tempo asc
+
+// @tile conveyor-temperature
+silver_ctx
+| where sourceTs between (_startTime .. _endTime) and asset == "transportador02"
+| summarize Temperatura_C=avg(toreal(measures.temp_motor_c)) by Tempo=bin(sourceTs, 10s)
+| order by Tempo asc
+
+// @tile conveyor-load
+silver_ctx
+| where sourceTs between (_startTime .. _endTime) and asset == "transportador02"
+| summarize Carga_tph=avg(toreal(measures.carga_tph)) by Tempo=bin(sourceTs, 10s)
+| order by Tempo asc
+
+// @tile ingestion-rate
+union
+    (bronze_raw | where ingestion_time() between (_startTime .. _endTime)
+        | project Tempo=bin(ingestion_time(), 1m), Classe="raw"),
+    (silver_ctx | where ingestion_time() between (_startTime .. _endTime)
+        | project Tempo=bin(ingestion_time(), 1m), Classe="ctx"),
+    (gold_edge_agg | where ingestion_time() between (_startTime .. _endTime)
+        | project Tempo=bin(ingestion_time(), 1m), Classe="agg"),
+    (events | where ingestion_time() between (_startTime .. _endTime)
+        | project Tempo=bin(ingestion_time(), 1m), Classe="evt"),
+    (bronze_quarantine | where ingestion_time() between (_startTime .. _endTime)
+        | project Tempo=bin(ingestion_time(), 1m), Classe="quarantine"),
+    (canary | where ingestion_time() between (_startTime .. _endTime)
+        | project Tempo=bin(ingestion_time(), 1m), Classe="canary")
+| summarize Mensagens=count() by Tempo, Classe
+| order by Tempo asc
+
+// @tile quality
+let accepted = silver_ctx
+    | where ingestion_time() between (_startTime .. _endTime)
+    | summarize Validas=count() by asset;
+let rejected = bronze_quarantine
+    | where ingestion_time() between (_startTime .. _endTime)
+    | extend asset=tostring(split(original_topic, "/")[-2])
+    | summarize Rejeitadas=count() by asset;
+datatable(asset:string) ["britador01", "transportador02"]
+| join kind=leftouter (accepted) on asset
+| join kind=leftouter (rejected) on asset
+| extend Validas=coalesce(Validas, tolong(0)), Rejeitadas=coalesce(Rejeitadas, tolong(0))
+| extend Amostras=Validas + Rejeitadas
+| extend Estado=iff(Amostras == 0, "SEM AMOSTRAS", "SAIDAS OBSERVADAS"),
+         Rejeicao_pct=iff(Amostras == 0, real(null), round(100.0 * Rejeitadas / Amostras, 2))
+| project Ativo=asset, Estado, Validas, Rejeitadas, Rejeicao_pct
+
+// @tile quarantine
+bronze_quarantine
+| where ingestion_time() between (_startTime .. _endTime)
+| extend Recebido=ingestion_time(), Ativo=tostring(split(original_topic, "/")[-2])
+| top 20 by Recebido desc
+| project Recebido, Ativo, Motivo=reason, SchemaEsperado=expected_schema,
+          Graph=quarantined_by, TopicoOriginal=original_topic, Payload=payload
+
+// @tile edge-aggregate
+gold_edge_agg
+| where ingestion_time() between (_startTime .. _endTime)
+| extend Ativo=tostring(payload.asset), FimJanela=todatetime(payload.windowEnd)
+| summarize arg_max(FimJanela, payload) by Ativo
+| project Ativo, FimJanela, Amostras=tolong(payload.n_amostras),
+          CorrenteMedia_A=toreal(payload.corrente_motor_a_avg),
+          VibracaoMedia_mm_s=toreal(payload.vibracao_mm_s_avg),
+          RPMmedio=toreal(payload.rpm_avg)
+
+// @tile events
+events
+| where ingestion_time() between (_startTime .. _endTime)
+| extend Recebido=ingestion_time()
+| top 20 by Recebido desc
+| project Recebido, Topico=uns_topic, Payload=payload
+
+// @tile canary-health
+canary
+| where sourceTs between (_startTime .. _endTime) and canary == "edge"
+| summarize Amostras=count(), UltimaOrigem=max(sourceTs), UltimaIngestao=max(ingestion_time())
+| extend Estado=case(
+    Amostras == 0, "SEM DADOS",
+    UltimaOrigem > now() + 5s, "RELOGIO FUTURO",
+    UltimaOrigem < now() - 2m, "ATRASADO",
+    "RECEBENDO"),
+    Idade_s=round((now() - UltimaOrigem) / 1s, 1)
+| project Estado, Amostras, UltimaOrigem, UltimaIngestao, Idade_s
+
+// @tile latency
+silver_ctx
+| where sourceTs between (_startTime .. _endTime)
+| where asset in ("britador01", "transportador02")
+| extend Latencia_ms=datetime_diff("millisecond", ingestion_time(), sourceTs)
+| summarize Latencia_p95_ms=percentile(Latencia_ms, 95) by Tempo=bin(sourceTs, 1m), Ativo=asset
+| order by Tempo asc
+
+// @tile canary-progress
+canary
+| where sourceTs between (_startTime .. _endTime) and canary == "edge"
+| project Tempo=sourceTs, Sequencia=seq
+| order by Tempo asc
+
+// @tile timestamp-coverage
+let coverage = silver_ctx
+    | where sourceTs between (_startTime .. _endTime)
+    | summarize Amostras=count(), SemEdge=countif(isnull(edgeTs)),
+                SemEnqueueEH=countif(isnull(enqueued)),
+                SemIngestao=countif(isnull(ingestion_time())),
+                OrigemFutura=countif(sourceTs > now() + 5s) by asset;
+datatable(asset:string) ["britador01", "transportador02"]
+| join kind=leftouter (coverage) on asset
+| extend Amostras=coalesce(Amostras, tolong(0))
+| extend Estado=case(
+    Amostras == 0, "SEM DADOS",
+    SemEdge > 0 or SemIngestao > 0, "TIMESTAMP AUSENTE",
+    OrigemFutura > 0, "VERIFICAR RELOGIO",
+    SemEnqueueEH > 0, "ENQUEUE EH AUSENTE",
+    "TIMESTAMPS PRESENTES")
+| project Ativo=asset, Estado, Amostras, SemEdge, SemEnqueueEH, SemIngestao, OrigemFutura
+
+// @tile canary-continuity
+let samples = canary
+    | where sourceTs between (_startTime .. _endTime) and canary == "edge"
+    | summarize Copias=count() by sourceTs, seq
+    | order by sourceTs asc, seq asc
+    | serialize
+    | extend Anterior=prev(seq)
+    | extend Delta=seq - Anterior;
+samples
+| summarize Amostras=count(), Duplicadas=sum(Copias - 1),
+            Retornos=countif(isnotnull(Anterior) and Delta <= 0),
+            LacunasInternas=sum(iff(isnotnull(Anterior) and Delta > 1, Delta - 1, tolong(0)))
+| extend Estado=case(
+    Amostras == 0, "SEM DADOS",
+    Amostras < 2, "AMOSTRA INSUFICIENTE",
+    Retornos > 0, "REINICIO OU REORDENACAO - INCONCLUSIVO",
+    LacunasInternas > 0, "LACUNAS OBSERVADAS",
+    "SEM LACUNAS INTERNAS OBSERVADAS")
+| project Estado, Amostras, Duplicadas, Retornos, LacunasInternas

@@ -42,6 +42,7 @@ Os guias técnicos em inglês reconstruem os desenhos de referência com exemplo
 | [Arquitetura](docs/architecture.md) | Visão lógica, componentes, VMs, protocolos, segurança, persistência e diferenças em relação às imagens de referência. |
 | [Fluxo de dados e UNS](docs/data-flow.md) | Sete etapas da origem ao Fabric, tópicos, envelope canônico, rotas, retenções e tratamento de rejeições. |
 | [Resultado final e evidências](docs/demo-outcome.md) | Estado esperado, canvas final do Fabric, verificações por camada e limites do que cada evidência comprova. |
+| [Real-Time Dashboard da demo](docs/realtime-dashboard.md) | Três páginas e 15 visuais para ativos, qualidade e saúde ponta a ponta; consultas e definição reproduzível com atualização de 30 s. |
 | [Canvas final do Fabric](fabric/es-uns-fluxo-final.svg) | Seis filtros, streams derivados e destinos; [fonte editável](fabric/es-uns-fluxo-final.excalidraw). |
 | [Runbook](RUNBOOK.md) | Deploy F0–F16, configuração no portal, validação, cenários e operação do laboratório. |
 | [Roteiro de terminal](deploy-script.txt) | Sequência de comandos para a estação do operador. |
