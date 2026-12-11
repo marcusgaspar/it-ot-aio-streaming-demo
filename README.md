@@ -2,6 +2,60 @@
 
 South Central US · cluster K3s de nó único (sem HA) · endpoints públicos · deploy idempotente.
 
+## O que a demo entrega
+
+A demo conecta duas fontes industriais simuladas ao mesmo **Unified Namespace (UNS)**: OPC UA para `britador01` e Sparkplug B para `transportador02`. No AIO, graphs validam contratos, padronizam os dados em `ctx`, convertem °F para °C e calculam KPIs de um minuto. O último valor é servido localmente por MQTT, RPC e REST, sem consultar novamente o PLC.
+
+Seis data flows com persistência em disco enviam as classes de mensagens para o Event Hubs. No Fabric, o Eventstream separa os destinos do Eventhouse e encaminha também a classe raw ao Lakehouse; consultas alimentam o Real-Time Dashboard e as regras configuradas no Activator.
+
+## Arquitetura de ponta a ponta
+
+<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are --&gt;|"label"|, all subgraphs closed by end, ids unique -->
+```mermaid
+%%{init: {'theme':'base', 'themeVariables': {
+  'primaryColor':'#FFB3BA',
+  'primaryTextColor':'#000',
+  'primaryBorderColor':'#FF8B94',
+  'lineColor':'#BAE1FF',
+  'secondaryColor':'#BAE1FF',
+  'tertiaryColor':'#FFFFFF'
+}}}%%
+flowchart LR
+    rOpc["OPC UA"] --> rAio["AIO - UNS e processamento"]
+    rSpb["Sparkplug B"] --> rAio
+    rAio -->|"Seis data flows"| rEh["Event Hubs Standard"]
+    rAio --> rLocal["LKV, RPC e REST local"]
+    rEh --> rEs["Fabric Eventstream"]
+    rEs -->|"Classes separadas"| rHouse[("Eventhouse")]
+    rEs -->|"Somente raw"| rLake[("Lakehouse")]
+    rHouse --> rResults["Dashboard e Activator"]
+```
+
+O caminho é direto da borda para a nuvem, com consumidores independentes. O nó único é um limite deliberado do laboratório, não uma arquitetura de alta disponibilidade.
+
+## Documentação e resultado final
+
+Os guias técnicos em inglês reconstruem os desenhos de referência com exemplos públicos Contoso e refletem os scripts do repositório, sem reproduzir nomes ou dados de um ambiente real.
+
+| Documento | Conteúdo |
+| --- | --- |
+| [Arquitetura](docs/architecture.md) | Visão lógica, componentes, VMs, protocolos, segurança, persistência e diferenças em relação às imagens de referência. |
+| [Fluxo de dados e UNS](docs/data-flow.md) | Sete etapas da origem ao Fabric, tópicos, envelope canônico, rotas, retenções e tratamento de rejeições. |
+| [Resultado final e evidências](docs/demo-outcome.md) | Estado esperado, canvas final do Fabric, verificações por camada e limites do que cada evidência comprova. |
+| [Canvas final do Fabric](fabric/es-uns-fluxo-final.svg) | Seis filtros, streams derivados e destinos; [fonte editável](fabric/es-uns-fluxo-final.excalidraw). |
+| [Runbook](RUNBOOK.md) | Deploy F0–F16, configuração no portal, validação, cenários e operação do laboratório. |
+| [Roteiro de terminal](deploy-script.txt) | Sequência de comandos para a estação do operador. |
+
+Ao final, devem ser observáveis:
+
+- **Borda:** mensagens raw das duas fontes, `ctx` padronizado, agregados e último valor disponível localmente.
+- **Nuvem:** dados nas tabelas Bronze/Silver/Gold e de observabilidade, além da classe raw no Lakehouse.
+- **Experiência de demonstração:** indicadores atuais no dashboard e alertas entregues conforme as regras do Activator configuradas.
+
+**Criar recursos não comprova ingestão.** O F15 ainda requer conexões, filtros, destinos, publicação, regras e blocos no portal. Os documentos descrevem o resultado esperado e como verificá-lo; as imagens não substituem evidências de execução.
+
+**Diferenças importantes das imagens:** os scripts usam Event Hubs **Standard, 1 TU**, não Premium, e retenção de **7 dias para `uns-evt`**, não 30 dias. O canário auxilia a verificar avanço e lacunas em um intervalo controlado, sem constituir garantia universal de perda zero.
+
 ## Configuração pública e local
 
 [config/demo.env](config/demo.env) contém somente valores de exemplo, sem assinatura, tenant, conta ou IP pessoal. Para personalizar sem versionar dados do seu ambiente, copie esse arquivo para `config/demo.local.env`, que é ignorado pelo Git, e edite a cópia local.
